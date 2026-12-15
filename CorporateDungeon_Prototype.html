@@ -425,12 +425,17 @@
       border-right: 1px solid var(--md-outline-variant);
       min-width: 0;
     }
-    canvas#scene {
+    .scene-img {
       width: 100%;
-      height: 90px;
+      height: 112px;
+      object-fit: cover;
+      object-position: center 55%;
       display: block;
-      image-rendering: pixelated;
       background: #14172b;
+      transition: filter 220ms var(--md-ease);
+    }
+    .scene-img.sunset {
+      filter: sepia(0.18) saturate(1.12) brightness(0.95);
     }
     .brief-line {
       padding: 7px 14px;
@@ -647,6 +652,19 @@
       align-items: center;
       justify-content: center;
     }
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .card-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: var(--md-shape-sm);
+      object-fit: cover;
+      background: var(--md-surface-container);
+      flex-shrink: 0;
+    }
     .card-name {
       font-size: var(--text-title);
       font-weight: 700;
@@ -827,6 +845,16 @@
       border-radius: var(--md-shape-md);
       padding: 10px 12px;
       font-size: var(--text-sm);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .deck-item-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--md-shape-sm);
+      object-fit: cover;
+      flex-shrink: 0;
     }
     .deck-item strong { color: var(--md-on-surface); }
     .deck-item .meta { color: var(--md-on-surface-variant); margin-top: 2px; }
@@ -950,7 +978,7 @@
             </div>
 
             <div class="stage-center">
-              <canvas id="scene" width="640" height="170" aria-label="辦公室窗景與時段"></canvas>
+              <img id="scene-img" class="scene-img" src="assets/scenes/office_1f_day.png" alt="1F 試用組辦公室景色">
               <div class="brief-line">
                 <p id="brief-quote">「今天先熟悉環境，順便交一下月報。」</p>
                 <span id="hud-record">達標 0 · 加班 0 · 牌組 10</span>
@@ -1131,6 +1159,30 @@
     };
 
     const TYPE_LABELS = { work: '輸出', rest: '恢復', prep: '準備', copy: '複製' };
+
+    const SCENE_ASSETS = {
+      '1_day':   'assets/scenes/office_1f_day.png',
+      '1_night': 'assets/scenes/office_1f_night.png',
+      '2_day':   'assets/scenes/office_2f_day.png',
+      '2_night': 'assets/scenes/office_2f_night.png',
+      '3_day':   'assets/scenes/office_3f_day.png',
+      '3_night': 'assets/scenes/office_3f_night.png'
+    };
+
+    const CARD_ASSETS = {
+      1:  'assets/cards/card_01.png', 2:  'assets/cards/card_02.png',
+      3:  'assets/cards/card_03.png', 4:  'assets/cards/card_04.png',
+      5:  'assets/cards/card_05.png', 6:  'assets/cards/card_06.png',
+      7:  'assets/cards/card_07.png', 8:  'assets/cards/card_08.png',
+      9:  'assets/cards/card_09.png', 10: 'assets/cards/card_10.png',
+      11: 'assets/cards/card_11.png', 12: 'assets/cards/card_12.png',
+      13: 'assets/cards/card_13.png', 14: 'assets/cards/card_14.png',
+      15: 'assets/cards/card_15.png', 16: 'assets/cards/card_16.png',
+      17: 'assets/cards/card_17.png', 18: 'assets/cards/card_18.png',
+      19: 'assets/cards/card_19.png', 20: 'assets/cards/card_20.png',
+      21: 'assets/cards/card_21.png', 22: 'assets/cards/card_22.png',
+      23: 'assets/cards/card_23.png', 24: 'assets/cards/card_24.png'
+    };
 
     function getPortraitInfo(morale) {
       if (morale <= 0) return { src: 'assets/portraits/morale_zero.png', label: '靈魂出竅', cls: 'state-zero' };
@@ -2152,7 +2204,10 @@
               <span class="type-pill">${TYPE_LABELS[card.type]}</span>
               <span class="key-dot">${i + 1}</span>
             </div>
-            <div class="card-name">${escapeHtml(card.name)}</div>
+            <div class="card-title-row">
+              <img class="card-icon" src="${CARD_ASSETS[cardId]}" alt="" aria-hidden="true">
+              <div class="card-name">${escapeHtml(card.name)}</div>
+            </div>
             <div class="card-stats">
               <span class="stat-pill stat-prog">進度 ${progText}</span>
               <span class="stat-pill ${mCls}">精神 ${signStr(mVal)}${overflowTag}</span>
@@ -2244,55 +2299,14 @@
     }
 
     function drawScene() {
-      const canvas = $('scene');
-      if (!canvas || !state) return;
-      const ctx = canvas.getContext('2d');
-      const r = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
-      const fIdx = Math.floor(state.dayIndex / 5);
-      const t = Math.min(4, state.plays);
-      const skies = ['#7da8c9', '#9ecbd6', '#e6a57e', '#b56576', '#1e2140'];
-      const sunColors = ['#fff2b2', '#fff7cc', '#ffd180', '#ff9b71', '#d8e2ff'];
-      const ink = '#141628';
-
-      r(0, 0, 640, 120, skies[t]);
-      r(470, 14 + t * 14, 28, 28, sunColors[t]);
-      for (let i = 0; i < 32; i++) {
-        const bh = 42 + ((i * 23 + fIdx * 11) % 54);
-        const bx = i * 20, by = 116 - bh;
-        r(bx, by, 18, bh, i % 2 ? '#3d4166' : '#4e5178');
-        for (let wy = by + 6; wy < 108; wy += 9) {
-          const lit = ((i + wy + t) % 3 === 0) ? '#ffe08a' : (t >= 3 ? '#2c304f' : '#8da3c7');
-          r(bx + 4, wy, 4, 4, lit); r(bx + 10, wy, 4, 4, lit);
-        }
-      }
-      for (let x = 0; x < 640; x += 128) r(x, 0, 8, 120, ink);
-      r(0, 108, 640, 12, ink);
-
-      if (fIdx === 0) {
-        r(22, 56, 84, 48, '#dde5f2'); r(24, 58, 80, 44, '#f4f6fa');
-        r(30, 66, 48, 4, '#5678a8'); r(30, 76, 62, 4, '#d96b6b');
-        r(566, 86, 20, 22, '#b86b4b'); r(560, 70, 32, 18, '#4ea88a');
-      } else if (fIdx === 1) {
-        r(22, 50, 104, 54, '#2a304d'); r(28, 56, 26, 20, '#ffc472'); r(60, 56, 26, 20, '#7ce8bf'); r(92, 56, 26, 20, '#ff9c8a');
-        r(554, 48, 54, 60, '#5a6185');
-      } else {
-        r(24, 42, 110, 66, '#232842'); r(30, 48, 98, 54, '#181c30');
-        r(66, 58, 22, 22, '#3d4366'); r(54, 82, 46, 20, '#3d4366'); r(112, 54, 8, 8, '#ff5959');
-      }
-
-      r(0, 118, 640, 52, '#3a2d3d'); r(0, 118, 640, 6, '#9c6e58');
-      r(258, 62, 124, 62, ink); r(264, 68, 112, 50, t >= 3 ? '#1e3554' : '#354b7a');
-      const ratio = Math.min(1, state.progress / Math.max(1, state.goal));
-      r(276, 86, 88, 12, '#131b30'); r(276, 86, Math.round(88 * ratio), 12, ratio >= 1 ? '#82dbb8' : '#f5c372');
-      r(310, 124, 20, 14, ink); r(294, 136, 52, 6, ink);
-      r(406, 108, 18, 20, '#f4efe0'); r(424, 112, 6, 10, '#f4efe0');
-
-      const stacks = Math.min(8, Math.max(1, Math.ceil((state.goal - state.progress) / 2) + state.plays));
-      for (let i = 0; i < stacks; i++) {
-        const px = 148 + (i % 3) * 32, py = 122 - Math.floor(i / 3) * 10;
-        r(px, py, 26, 8, i % 2 ? '#f4efe0' : '#d8d3c3');
-      }
-      r(470, 94, 68, 36, '#484e6e'); r(478, 102, 42, 10, '#22263d'); r(524, 102, 8, 8, t >= 3 ? '#ff6b6b' : '#82dbb8');
+      const img = $('scene-img');
+      if (!img || !state) return;
+      const floorNum = Math.floor(state.dayIndex / 5) + 1;
+      const isNight = state.plays >= 3;
+      const src = SCENE_ASSETS[`${floorNum}_${isNight ? 'night' : 'day'}`];
+      if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+      img.setAttribute('alt', `${FLOORS[floorNum - 1].name}（${isNight ? '加班夜晚' : '日間辦公'}）`);
+      img.classList.toggle('sunset', state.plays === 2);
     }
 
     // =========================================================================
@@ -2309,7 +2323,7 @@
       }
       const cardsHtml = state.deck.map(id => {
         const c = CARDS[id];
-        return `<div class="deck-item"><strong>${escapeHtml(c.name)}</strong> <span class="meta">${TYPE_LABELS[c.type]}</span><div class="meta">進度 +${c.baseProg} · 精神 ${signStr(c.baseMorale)}｜${escapeHtml(c.desc)}</div></div>`;
+        return `<div class="deck-item"><img class="deck-item-icon" src="${CARD_ASSETS[id]}" alt="" aria-hidden="true"><div><strong>${escapeHtml(c.name)}</strong> <span class="meta">${TYPE_LABELS[c.type]}</span><div class="meta">進度 +${c.baseProg} · 精神 ${signStr(c.baseMorale)}｜${escapeHtml(c.desc)}</div></div></div>`;
       }).join('');
       openModal({
         kicker: '牌組與明日預告',
