@@ -1,0 +1,38 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>社畜地下城 • 週五生還指南</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10121f;color:#f5f1da;font:16px/1.55 system-ui,"Microsoft JhengHei",sans-serif}main{max-width:990px;margin:auto;padding:20px}header,section,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}b,small{color:#ffc472}small{font:bold 12px monospace;letter-spacing:2px}h1,h2,p{margin:5px 0}h1{font-size:26px;letter-spacing:4px}button{font:inherit;color:inherit;border:1px solid #555977;background:#262943;padding:10px 16px;cursor:pointer;border-radius:6px;box-shadow:0 4px #070812}button:hover:enabled{border-color:#ffca72;transform:translateY(-3px)}button:disabled{opacity:.38;cursor:default}canvas{width:100%;display:block;image-rendering:pixelated;margin:15px 0 0}article{background:#23263d;padding:16px 20px;border-bottom:3px solid #575b80}section{margin:16px 0}.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:12px 0 22px}.card{text-align:left;border-top:4px solid var(--c);display:flex;flex-direction:column;gap:8px;padding:14px}.card strong{font-size:19px;color:var(--c)}.card span{font-size:14px}em{font: bold 13px monospace;color:#b6bfdd}.go{background:#ffbf69;color:#171826;font-weight:bold}aside{color:#b7bdd9;font-size:14px;margin-top:18px}progress{accent-color:#75e6bf;width:125px;vertical-align:middle}#msg{color:#8de5d5}dialog{background:#23263d;color:inherit;max-width:min(92%,480px);border:2px solid #ffc472;padding:25px}dialog::backdrop{background:#050618cd}dialog button{display:block;width:100%;margin-top:14px;text-align:left} @media(max-width:720px){.grid{grid-template-columns:repeat(2,1fr)}main{padding:12px}.card{padding:10px}small{font-size:10px}}
+</style>
+<main><header><div><small>CORPORATE DUNGEON　/　PROTOTYPE 01</small><h1>社畜地下城</h1></div><button onclick="rules()">員工手冊</button></header>
+<canvas width="310" height="54" aria-label="辦公室窗外的城市從清晨走到夜晚"></canvas>
+<article id="brief"></article><section id="stats"></section><div id="msg" role="status"></div><div class="grid" id="hand"></div><footer><div id="perks"></div><button class="go" id="end" onclick="finish()"></button></footer><aside>每天最多出 3 張牌。第 4 張算加班，額外扣 3 精神。可以提早下班。<br>每欠 1 點進度扣 2 精神，結算後仍有精神才能過關。週五通過考核就贏了。</aside></main><dialog id="pop"></dialog>
+<script>
+const $=id=>document.getElementById(id),days=['新人報到','跨部門會議','稽核突襲','需求大改','最終考核'],lines=['「今天先熟悉環境，順便交一下月報。」','「這場會議是為了減少會議。」','「附件呢？我知道你寄過了，再寄一次。」','「方向很好。除了方向，其他都保留。」','「今年的績效，取決於你接下來這四張牌。」'],goals=[6,8,9,11,15],
+cards=[['埋頭苦幹',3,-1],['全力衝刺',5,-3],['帶薪放空',0,3],['拒絕開會',2,1],['工作範本',1,0,'後續工作牌進度 +1'],['複製貼上',0,-1,'複製前一張的進度'],['下班倒數',2,0,'每張已出牌再 +1'],['雙倍濃縮',4,-2],['交叉檢查',2,0,'剛好達標回 3 精神'],['先做再說',4,-1],['神隊友',3,1],['斷網專注',6,-2],['提早開溜',1,4],['一鍵巨集',2,0,'後續工作牌進度 +2']]
+let d,h,p,n,last,buff,deck,hand,ot,perfect,log,over
+function shuffle(a){for(let i=a.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function start(){d=ot=perfect=0;h=12;deck=[0,1,2,3,4,5,6,7,8,9];day()}
+function day(){n=p=last=buff=0;over=false;hand=d?shuffle([...deck]).slice(0,5):[4,0,5,2,1];log='選一張牌開始。每張牌每天只能用一次。';render()}
+function effect(i){let [,x,y]=cards[i];if(i===5)x=last;else if(x)x+=buff;if(i===6)x+=n;if(i===8&&p+x===goals[d])y+=3;return [x,y-(n===3?3:0)]}
+function play(k){let i=hand[k];if(over||n>=4||i==null)return;let [x,y]=effect(i);if(n===3)ot++;n++;hand[k]=null;p+=x;last=x;h=Math.min(12,h+y);if(i===4||i===13)buff+=i===4?1:2;log='已用「'+cards[i][0]+'」　進度 +'+x+'　精神 '+sign(y)+(buff?'　｜ 工作加成 +'+buff:'');render();if(h<=0)result(false)}
+function sign(x){return x>0?'+'+x:x}
+function penalty(){return Math.max(0,goals[d]-p)*2}
+function finish(){if(over)return;over=true;let cost=penalty();h-=cost;if(!cost)perfect++;if(h<=0||d===4){render();result(h>0);return}
+let picks=shuffle([10,11,12,13].filter(i=>!deck.includes(i))).slice(0,2)
+modal(cost?'補件到深夜':'交件成功！','今日進度 '+p+'／'+goals[d]+'，扣 '+cost+' 精神。明天目標 '+goals[d+1]+'。挑一張新牌加入牌組，或休息。',picks.map(i=>[cards[i][0]+'　進度 +'+cards[i][1]+'　精神 '+sign(cards[i][2])+' '+(cards[i][3]||''),()=>{deck.push(i);d++;day()}]).concat([['好好睡一覺　精神 +3',()=>{h=Math.min(12,h+3);d++;day()}]]))}
+function result(win){over=true;modal(win?(ot===0&&perfect===5?'準時下班傳說':perfect===5?'金牌救火員':'週五生還者'):'精神歸零，請假休養',win?'電梯門關上了。這次，沒有人喊「等一下」。':'週'+'一二三四五'[d]+'止步。先試著保留精神，欠一點進度有時比加班划算。', [['重新挑戰',start]],'達標 '+perfect+' 天　加班 '+ot+' 次　剩餘精神 '+Math.max(0,h))}
+function modal(t,s,options,sub=''){let el=$('pop');el.innerHTML='<small>HR　/　人事通知</small><h2>'+t+'</h2><p>'+s+'</p><b>'+sub+'</b>';for(let [name,f] of options){let a=document.createElement('button');a.textContent=name;a.onclick=()=>{el.close();f()};el.append(a)}el.showModal()}
+$('pop').oncancel=e=>e.preventDefault()
+function rules(){modal('五天試用期','週一到週五，每天抽五張牌。進度每天重算，精神跨日保留，上限 12，歸零立刻落敗。達標後仍可出牌恢復精神。工作範本與巨集只加成本日後續有基礎進度的牌，複製貼上直接沿用上一張的實際進度。牌面已計入加成與加班費用。每天結束可擴充牌組或休息。本局不存檔。',[['繼續上班',()=>{}],['從週一重新開始',start]])}
+function render(){
+$('brief').innerHTML='<section style="margin:0"><b>週'+'一二三四五'[d]+'　/　'+days[d]+'</b><small>'+['09','12','15','18','21'][n]+':00</small></section><p>'+lines[d]+'</p>'
+$('stats').innerHTML='<span>精神　<progress max="12" value="'+Math.max(0,h)+'"></progress> '+Math.max(0,h)+'/12</span><span>進度　<progress max="'+goals[d]+'" value="'+p+'"></progress> '+p+'/'+goals[d]+'</span><b>'+(n<3?'剩 '+(3-n)+' 次正常行動':n===3?'再出牌算加班':'今日行動結束')+'</b>'
+$('msg').textContent=log
+$('hand').innerHTML=hand.map((i,k)=>{if(i==null)return '<button disabled>已使用</button>';let [x,y]=effect(i);return '<button class="card" style="--c:'+(y>0?'#85ecc1':y<0?'#ffac92':'#a9c2ff')+'" onclick="play('+k+')" '+(n>=4?'disabled':'')+'><em>0'+(k+1)+'</em><strong>'+cards[i][0]+'</strong><span>進度 +'+x+'　精神 '+sign(y)+'</span><span>'+(h+y<=0?'⚠ 精神將歸零':cards[i][3]||'')+'</span></button>'}).join('')
+$('perks').textContent='牌組 '+deck.length+' 張　｜　加班 '+ot+' 次';$('end').textContent='打卡下班　'+(penalty()?'精神 −'+penalty():'✓ 達標')
+draw()}
+function draw(){let c=document.querySelector('canvas').getContext('2d'),r=(x,y,w,h,a)=>{c.fillStyle=a;c.fillRect(x,y,w,h)},ink='#171932',lit='#ffd583';r(0,0,310,54,['#74acca','#9acfd0','#eea886','#c77b89','#454576'][n]);r(222,5+n*5,14,14,lit)
+for(let i=0;i<32;i++){let y=10+i*17%22;r(i*10,y,10,36,i%2?'#54567a':'#686688');for(let j=y+2;j<40;j+=5)r(i*10+3,j,3,2,(j+i)%3?lit:'#a8bdda')}
+for(let i=0;i<310;i+=52)r(i,0,4,43,ink);r(0,36,310,18,ink);r(0,38,310,3,'#846577')
+for(let x of [16,95,174,253]){r(x,23,23,16,ink);r(x+2,25,19,11,'#425185');for(let k=0;k<3;k++)r(x+4,27+k*3,6+k*3,1,'#78d7cc');r(x+9,38,4,5,ink);r(x+26,29,13,19,'#909ec4');r(x+26,18,13,13,'#ffc699');r(x+24,16,16,6,ink);r(x+35,20,6,8,ink);r(x+28,24,2,3,ink);r(x+30,32,3,7,'#ce595b');r(x+35,32,9,20,'#393953');r(x-5,42,40,3,'#d39469');r(x-4,45,33,9,'#594460');r(x-4,36,6,6,lit)}}
+start()
+</script></html>
