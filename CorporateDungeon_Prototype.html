@@ -324,7 +324,15 @@
       font-size: var(--text-sm);
       color: var(--md-on-surface-variant);
     }
+    .role-card .role-best {
+      margin-top: 4px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--md-outline-variant);
+      font-size: 0.78rem;
+      color: var(--md-tertiary);
+    }
     .role-card[aria-pressed="true"] p { color: var(--md-on-primary-container); }
+    .role-card[aria-pressed="true"] .role-best { border-top-color: rgba(214, 227, 255, 0.35); color: #ffdea8; }
 
     .menu-options {
       display: flex;
@@ -820,6 +828,15 @@
       margin-bottom: 2px;
     }
 
+    .ending-banner {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: var(--md-shape-lg);
+      object-fit: cover;
+      border: 1px solid var(--md-outline-variant);
+      margin-bottom: 12px;
+      display: block;
+    }
     .ending-hero {
       display: flex;
       gap: 16px;
@@ -935,11 +952,13 @@
             <strong>行政專員</strong>
             <span class="role-meta">初始精神 12 / 12</span>
             <p>每天首次「剛好達標」時，多回 1 精神。</p>
+            <div class="role-best" id="best-role-admin">尚無 15 日紀錄</div>
           </button>
           <button type="button" class="role-card" data-role="engineer" aria-pressed="false">
             <strong>流程工程師</strong>
             <span class="role-meta">初始精神 9 / 12</span>
             <p>每天首張「範本／巨集」的加成額外 +1。</p>
+            <div class="role-best" id="best-role-engineer">尚無 15 日紀錄</div>
           </button>
         </div>
 
@@ -1182,6 +1201,10 @@
       19: 'assets/cards/card_19.png', 20: 'assets/cards/card_20.png',
       21: 'assets/cards/card_21.png', 22: 'assets/cards/card_22.png',
       23: 'assets/cards/card_23.png', 24: 'assets/cards/card_24.png'
+    };
+
+    const ENDING_ASSETS = {
+      burnout: 'assets/endings/ending_burnout.png'
     };
 
     function getPortraitInfo(morale) {
@@ -1564,8 +1587,17 @@
       },
       saveSettings(cfg) { try { localStorage.setItem(SAVE_KEY_SETTINGS, JSON.stringify(cfg)); } catch {} },
       loadProfile() {
-        try { return Object.assign({ unlockedEndings: [], history: [] }, JSON.parse(localStorage.getItem(SAVE_KEY_PROFILE) || 'null') || {}); }
-        catch { return { unlockedEndings: [], history: [] }; }
+        const emptyBest = () => ({ bestDays: 0, bestPerfect: 0, bestOnTime: 0, runs: 0, wins: 0 });
+        const fallback = { unlockedEndings: [], history: [], bestByRole: { admin: emptyBest(), engineer: emptyBest() } };
+        try {
+          const parsed = JSON.parse(localStorage.getItem(SAVE_KEY_PROFILE) || 'null');
+          if (!parsed) return fallback;
+          const prof = Object.assign(fallback, parsed);
+          prof.bestByRole = Object.assign({ admin: emptyBest(), engineer: emptyBest() }, prof.bestByRole || {});
+          prof.bestByRole.admin = Object.assign(emptyBest(), prof.bestByRole.admin);
+          prof.bestByRole.engineer = Object.assign(emptyBest(), prof.bestByRole.engineer);
+          return prof;
+        } catch { return fallback; }
       },
       saveProfile(prof) { try { localStorage.setItem(SAVE_KEY_PROFILE, JSON.stringify(prof)); } catch {} },
       loadRun() {
@@ -1741,6 +1773,16 @@
         contBtn.textContent = `繼續進度（${FLOORS[Math.floor(saved.dayIndex / 5)].name} ${WEEKDAYS[saved.dayIndex % 5]} · HP ${saved.morale}/${MAX_MORALE}）`;
       } else {
         contBtn.classList.add('hidden');
+      }
+
+      // 更新主選單同職務三項最佳成績
+      for (const rId of ['admin', 'engineer']) {
+        const el = $(`best-role-${rId}`);
+        if (!el) continue;
+        const b = profile.bestByRole?.[rId];
+        el.textContent = (b && b.runs > 0)
+          ? `最佳｜存活 ${b.bestDays} 天 · 達標 ${b.bestPerfect} 天 · 準時下班 ${b.bestOnTime} 天`
+          : '尚無 15 日正式紀錄';
       }
     }
 
@@ -2024,14 +2066,31 @@
 
     function openEndingModal() {
       const ending = Rules.determineEnding(state);
+      const survivedDays = state.morale > 0 ? state.totalDays : state.dayIndex + 1;
+      const onTimeDays = Math.max(0, survivedDays - state.overtimeCount);
+      let newRecordTags = [];
+
       if (!state.finalized) {
         state.finalized = true;
         if (ending.id !== 'demo_clear' && !profile.unlockedEndings.includes(ending.id)) profile.unlockedEndings.push(ending.id);
+
+        // 完整 15 日模式分別更新同職務三項最佳成績（不合成單一總分）
+        if (state.mode === 'full') {
+          const b = profile.bestByRole[state.role];
+          if (b) {
+            if (survivedDays > b.bestDays) { b.bestDays = survivedDays; newRecordTags.push('存活天數'); }
+            if (state.perfectDays > b.bestPerfect) { b.bestPerfect = state.perfectDays; newRecordTags.push('達標天數'); }
+            if (onTimeDays > b.bestOnTime) { b.bestOnTime = onTimeDays; newRecordTags.push('準時下班'); }
+            b.runs += 1;
+            if (state.morale > 0) b.wins += 1;
+          }
+        }
+
         profile.history.unshift({
           date: new Date().toLocaleString('zh-TW'), endingId: ending.id, endingName: ending.name,
-          role: ROLES[state.role].name, mode: state.mode, seed: state.seedDisplay,
-          dayReached: state.dayIndex + 1, totalDays: state.totalDays,
-          perfectDays: state.perfectDays, overtimeCount: state.overtimeCount, maxDayProgress: state.maxDayProgress
+          roleId: state.role, role: ROLES[state.role].name, mode: state.mode, seed: state.seedDisplay,
+          dayReached: survivedDays, totalDays: state.totalDays,
+          perfectDays: state.perfectDays, onTimeDays, overtimeCount: state.overtimeCount, maxDayProgress: state.maxDayProgress
         });
         profile.history = profile.history.slice(0, 20);
         SaveService.saveProfile(profile);
@@ -2039,22 +2098,25 @@
       }
 
       const endPortrait = getPortraitInfo(state.morale);
+      const endBanner = ENDING_ASSETS[ending.id];
       const lossBlock = state.morale <= 0 && state.lastLossReason
         ? `<p style="color:var(--md-error)"><strong>最後代價：</strong>${escapeHtml(state.lastLossReason)}</p>` : '';
+      const recordBlock = newRecordTags.length
+        ? `<p style="color:var(--md-tertiary);margin:4px 0 0"><strong>★ 刷新「${ROLES[state.role].name}」最佳紀錄：</strong>${newRecordTags.join('、')}</p>` : '';
+      const visualBlock = endBanner
+        ? `<img class="ending-banner" src="${endBanner}" alt="${escapeHtml(ending.name)}"><p style="margin-top:0">${escapeHtml(ending.epilogue)}</p>${lossBlock}${recordBlock}`
+        : `<div class="ending-hero"><img class="ending-portrait" src="${endPortrait.src}" alt="${endPortrait.label}"><div><p style="margin-top:0">${escapeHtml(ending.epilogue)}</p>${lossBlock}${recordBlock}</div></div>`;
 
       openModal({
         kicker: state.mode === 'demo' ? '首週試玩週報' : '人事結算單',
         title: ending.name,
         bodyHtml: `
-          <div class="ending-hero">
-            <img class="ending-portrait" src="${endPortrait.src}" alt="${endPortrait.label}">
-            <div><p style="margin-top:0">${escapeHtml(ending.epilogue)}</p>${lossBlock}</div>
-          </div>
+          ${visualBlock}
           <div class="deck-list">
-            <div class="deck-item"><strong>職務 · 種子</strong><div class="meta">${ROLES[state.role].name} · ${escapeHtml(state.seedDisplay)}</div></div>
-            <div class="deck-item"><strong>存活天數</strong><div class="meta">${state.morale > 0 ? state.totalDays : state.dayIndex + 1} / ${state.totalDays} 天</div></div>
-            <div class="deck-item"><strong>達標 · 加班</strong><div class="meta">達標 ${state.perfectDays} 天 · 加班 ${state.overtimeCount} 次</div></div>
-            <div class="deck-item"><strong>最高單日 · 剩餘血量</strong><div class="meta">${state.maxDayProgress} · HP ${state.morale}/${MAX_MORALE}</div></div>
+            <div class="deck-item"><div><strong>職務 · 種子</strong><div class="meta">${ROLES[state.role].name} · ${escapeHtml(state.seedDisplay)}</div></div></div>
+            <div class="deck-item"><div><strong>存活 · 準時下班</strong><div class="meta">存活 ${survivedDays}/${state.totalDays} 天 · 準時 ${onTimeDays} 天</div></div></div>
+            <div class="deck-item"><div><strong>達標 · 加班</strong><div class="meta">達標 ${state.perfectDays} 天 · 加班 ${state.overtimeCount} 次</div></div></div>
+            <div class="deck-item"><div><strong>最高單日 · 剩餘血量</strong><div class="meta">${state.maxDayProgress} · HP ${state.morale}/${MAX_MORALE}</div></div></div>
           </div>
         `,
         options: [
@@ -2341,11 +2403,26 @@
     }
 
     function openEndingsModal() {
+      const roleBoard = ['admin', 'engineer'].map(rId => {
+        const b = profile.bestByRole?.[rId] || { bestDays: 0, bestPerfect: 0, bestOnTime: 0, runs: 0, wins: 0 };
+        const statLine = b.runs > 0
+          ? `存活 ${b.bestDays}/15 · 達標 ${b.bestPerfect} 天 · 準時 ${b.bestOnTime} 天（通關 ${b.wins}/${b.runs}）`
+          : '尚無 15 日正式紀錄';
+        return `<div class="deck-item"><div><strong>${ROLES[rId].name}</strong><div class="meta">${statLine}</div></div></div>`;
+      }).join('');
+
       const listHtml = ENDINGS.map(e => {
         const ok = profile.unlockedEndings.includes(e.id);
         return `<div class="ending-card ${ok ? 'unlocked' : ''}"><strong>${ok ? '✓ ' : '🔒 '}${escapeHtml(e.name)}</strong><div class="meta">條件：${escapeHtml(e.cond)}</div>${ok ? `<div style="margin-top:4px">${escapeHtml(e.epilogue)}</div>` : ''}</div>`;
       }).join('');
-      openModal({ kicker: '結局簿', title: `已解鎖 ${profile.unlockedEndings.length} / ${ENDINGS.length}`, bodyHtml: listHtml, options: [{ label: '關閉', variant: 'tonal', autofocus: true, onClick: () => {} }], allowEsc: true });
+
+      openModal({
+        kicker: '結局簿與同職務最佳成績',
+        title: `已解鎖結局 ${profile.unlockedEndings.length} / ${ENDINGS.length}`,
+        bodyHtml: `<div class="deck-list" style="margin-bottom:12px">${roleBoard}</div>${listHtml}`,
+        options: [{ label: '關閉', variant: 'tonal', autofocus: true, onClick: () => {} }],
+        allowEsc: true
+      });
     }
 
     function openSettingsModal() {
