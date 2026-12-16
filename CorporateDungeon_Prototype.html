@@ -2234,6 +2234,11 @@
       $('btn-deck').classList.remove('hidden');
       $('btn-log').classList.remove('hidden');
       $('btn-menu').classList.remove('hidden');
+      // Repair older saves written after a forced Clock Out without evening options.
+      if (state.phase === 'evening' && !state.eveningOptions) {
+        finishWorkday(state);
+        SaveService.saveRun(state);
+      }
       SoundEngine.setBgm(Rules.isFriday(state) ? 'boss' : 'normal');
       render();
       checkPhaseModal();
@@ -2320,12 +2325,15 @@
       if (cardId === 13) {
         const fc = sim.summary.forcedClockOut;
         openModal({
-          kicker: '二次確認',
-          title: '確定「提早開溜」並直接下班？',
-          bodyHtml: `${sim.summary.lethal ? '<p style="color:var(--md-error)">⚠ 強制打卡將導致精神歸零出局！</p>' : ''}<p>進度變 <strong>${sim.summary.finalProgress}/${sim.summary.finalGoal}</strong>，強制打卡扣 <strong>${fc ? fc.penalty : 0}</strong> 精神，剩餘 <strong>${sim.summary.finalMorale}/${MAX_MORALE}</strong>。</p>`,
+          kicker: L('二次確認', 'Confirm'),
+          title: L('確定「提早開溜」並直接下班？', 'Play “Sneak Out Early” and Clock Out?'),
+          bodyHtml: (sim.summary.lethal
+            ? `<p style="color:var(--md-error)">${L('⚠ 強制打卡將導致精神歸零出局！', '⚠ This forced Clock Out will end your run!')}</p>` : '') + L(
+              `<p>進度變 <strong>${sim.summary.finalProgress}/${sim.summary.finalGoal}</strong>，強制打卡扣 <strong>${fc.penalty}</strong> 精神，剩餘 <strong>${sim.summary.finalMorale}/${MAX_MORALE}</strong>。</p>`,
+              `<p>Progress: <strong>${sim.summary.finalProgress}/${sim.summary.finalGoal}</strong>. Clock Out penalty: <strong>${fc.penalty}</strong> Morale. Remaining: <strong>${sim.summary.finalMorale}/${MAX_MORALE}</strong>.</p>`),
           options: [
-            { label: '取消', autofocus: true, variant: 'ghost', onClick: () => {} },
-            { label: '確定提早開溜', variant: sim.summary.lethal ? 'danger' : 'primary', onClick: () => commitPlay(slotIdx) }
+            { label: L('取消', 'Cancel'), autofocus: true, variant: 'ghost', onClick: () => {} },
+            { label: L('確定提早開溜', 'Play Sneak Out Early'), variant: sim.summary.lethal ? 'danger' : 'primary', onClick: () => commitPlay(slotIdx) }
           ],
           allowEsc: true
         });
@@ -2335,12 +2343,12 @@
       if (sim.summary.lethal) {
         SoundEngine.playSfx('error');
         openModal({
-          kicker: '警告',
-          title: `打出「${sim.summary.cardName}」會精神歸零`,
-          bodyHtml: `<p>這張牌會使精神降為 <strong>0/${MAX_MORALE}</strong> 並結束本局。</p>`,
+          kicker: L('警告', 'Warning'),
+          title: L(`打出「${sim.summary.cardName}」會精神歸零`, `Playing “${cardName(CARDS[cardId])}” will reduce Morale to zero`),
+          bodyHtml: L(`<p>這張牌會使精神降為 <strong>0/${MAX_MORALE}</strong> 並結束本局。</p>`, `<p>This card will reduce Morale to <strong>0/${MAX_MORALE}</strong> and end your run.</p>`),
           options: [
-            { label: '取消', autofocus: true, variant: 'ghost', onClick: () => {} },
-            { label: `仍要打出「${sim.summary.cardName}」`, variant: 'danger', onClick: () => commitPlay(slotIdx) }
+            { label: L('取消', 'Cancel'), autofocus: true, variant: 'ghost', onClick: () => {} },
+            { label: L(`仍要打出「${sim.summary.cardName}」`, `Play “${cardName(CARDS[cardId])}” anyway`), variant: 'danger', onClick: () => commitPlay(slotIdx) }
           ],
           allowEsc: true
         });
@@ -2384,6 +2392,7 @@
           : L(`第 ${state.plays} 手打出「${cLabel}」導致精神歸零。`, `Play ${state.plays} "${cLabel}" reduced Morale to 0.`);
         SoundEngine.playSfx('fail');
       } else if (s.forcedClockOut) {
+        finishWorkday(state);
         SoundEngine.playSfx('clockout');
       } else if (state.plays === 4) {
         SoundEngine.playSfx('overtime');
@@ -2413,12 +2422,12 @@
       if (!sim.survived) {
         SoundEngine.playSfx('error');
         openModal({
-          kicker: '警告',
-          title: '現在打卡會精神歸零',
-          bodyHtml: `<p>還差 <strong>${sim.deficit}</strong> 進度，補件扣 <strong>${sim.penalty}</strong> 精神，將立刻出局。</p>`,
+          kicker: L('警告', 'Warning'),
+          title: L('現在打卡會精神歸零', 'Clocking Out now will reduce Morale to zero'),
+          bodyHtml: L(`<p>還差 <strong>${sim.deficit}</strong> 進度，補件扣 <strong>${sim.penalty}</strong> 精神，將立刻出局。</p>`, `<p>You need <strong>${sim.deficit}</strong> more Progress. The penalty of <strong>${sim.penalty}</strong> Morale will end your run.</p>`),
           options: [
-            { label: '取消', autofocus: true, variant: 'ghost', onClick: () => {} },
-            { label: '確定打卡（結束本局）', variant: 'danger', onClick: () => commitClockOut() }
+            { label: L('取消', 'Cancel'), autofocus: true, variant: 'ghost', onClick: () => {} },
+            { label: L('確定打卡（結束本局）', 'Clock Out and end this run'), variant: 'danger', onClick: () => commitClockOut() }
           ],
           allowEsc: true
         });
@@ -2448,18 +2457,15 @@
       state.lastMessage = sim.met ? `達標下班（${state.progress}/${state.goal}）！` : `補件 −${sim.penalty}，剩餘精神 ${state.morale}。`;
       state.dayLogs.push(state.lastMessage);
 
-      if (state.dayIndex >= state.totalDays - 1) {
-        state.phase = 'ended';
-        SaveService.saveRun(state);
-        render();
-        openEndingModal();
-        return;
-      }
-
-      prepareEveningOptions(state);
+      finishWorkday(state);
       SaveService.saveRun(state);
       render();
-      openEveningModal();
+      checkPhaseModal();
+    }
+
+    function finishWorkday(s) {
+      if (s.dayIndex >= s.totalDays - 1) s.phase = 'ended';
+      else prepareEveningOptions(s);
     }
 
     function prepareEveningOptions(s) {
@@ -2557,7 +2563,9 @@
       SoundEngine.setBgm(null);
       const ending = Rules.determineEnding(state);
       const survivedDays = state.morale > 0 ? state.totalDays : state.dayIndex + 1;
-      const onTimeDays = Math.max(0, survivedDays - state.overtimeCount);
+      const completedDays = state.dayIndex + (state.morale > 0 ? 1 : 0);
+      const completedOvertime = state.overtimeCount - (state.morale <= 0 && state.overtimeToday ? 1 : 0);
+      const onTimeDays = completedDays - completedOvertime;
       let newRecordTags = [];
 
       if (!state.finalized) {
@@ -2611,7 +2619,7 @@
         `,
         options: [
           { label: '同種子再挑戰一次', variant: 'primary',
-            onClick: () => { state = createNewRun({ roleId: state.role, mode: state.mode, seedInput: state.seedDisplay, useFixedDay1: false }); SaveService.saveRun(state); showGame(); } },
+            onClick: () => { state = createNewRun({ roleId: state.role, mode: state.mode, seedInput: state.seedDisplay, useFixedDay1: state.useFixedDay1 }); SaveService.saveRun(state); showGame(); } },
           { label: '開全新隨機局',
             onClick: () => { state = createNewRun({ roleId: state.role, mode: state.mode, seedInput: '', useFixedDay1: false }); SaveService.saveRun(state); showGame(); } },
           { label: '回主選單', variant: 'ghost', onClick: () => { state = null; showMenu(); } }
