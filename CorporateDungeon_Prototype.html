@@ -371,16 +371,52 @@
       overflow: hidden;
       margin-bottom: 12px;
     }
+    .role-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .role-avatar {
+      width: 52px;
+      height: 52px;
+      border-radius: var(--md-shape-md);
+      object-fit: cover;
+      image-rendering: pixelated;
+      border: 1px solid var(--md-outline-variant);
+      flex-shrink: 0;
+    }
     .boss-banner {
       background: var(--md-error-container);
       color: var(--md-on-error-container);
-      padding: 8px 16px;
+      padding: 8px 14px;
       font-size: var(--text-sm);
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
       flex-wrap: wrap;
+    }
+    .boss-banner-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .boss-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--md-shape-sm);
+      object-fit: cover;
+      image-rendering: pixelated;
+      border: 1px solid rgba(255, 218, 214, 0.4);
+      flex-shrink: 0;
+    }
+    .ending-thumb {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: var(--md-shape-sm);
+      object-fit: cover;
+      margin-top: 8px;
+      display: block;
     }
     .hero-grid {
       display: grid;
@@ -949,14 +985,24 @@
 
         <div class="menu-grid" role="group" aria-label="選擇職務">
           <button type="button" class="role-card" data-role="admin" aria-pressed="true">
-            <strong>行政專員</strong>
-            <span class="role-meta">初始精神 12 / 12</span>
+            <div class="role-head">
+              <img class="role-avatar" src="assets/portraits/morale_high.png" alt="行政專員">
+              <div>
+                <strong>行政專員</strong>
+                <div class="role-meta">初始精神 12 / 12</div>
+              </div>
+            </div>
             <p>每天首次「剛好達標」時，多回 1 精神。</p>
             <div class="role-best" id="best-role-admin">尚無 15 日紀錄</div>
           </button>
           <button type="button" class="role-card" data-role="engineer" aria-pressed="false">
-            <strong>流程工程師</strong>
-            <span class="role-meta">初始精神 9 / 12</span>
+            <div class="role-head">
+              <img class="role-avatar" src="assets/portraits/eng_high.png" alt="流程工程師">
+              <div>
+                <strong>流程工程師</strong>
+                <div class="role-meta">初始精神 9 / 12</div>
+              </div>
+            </div>
             <p>每天首張「範本／巨集」的加成額外 +1。</p>
             <div class="role-best" id="best-role-engineer">尚無 15 日紀錄</div>
           </button>
@@ -1203,15 +1249,42 @@
       23: 'assets/cards/card_23.png', 24: 'assets/cards/card_24.png'
     };
 
-    const ENDING_ASSETS = {
-      burnout: 'assets/endings/ending_burnout.png'
+    const BOSS_ASSETS = {
+      boss_1f: 'assets/bosses/boss_1f.png',
+      boss_2f: 'assets/bosses/boss_2f.png',
+      boss_3f: 'assets/bosses/boss_3f.png'
     };
 
-    function getPortraitInfo(morale) {
-      if (morale <= 0) return { src: 'assets/portraits/morale_zero.png', label: '靈魂出竅', cls: 'state-zero' };
-      if (morale <= 4) return { src: 'assets/portraits/morale_low.png',  label: '瀕臨崩潰', cls: 'state-low' };
-      if (morale <= 8) return { src: 'assets/portraits/morale_mid.png',  label: '略顯疲憊', cls: 'state-mid' };
-      return { src: 'assets/portraits/morale_high.png', label: '精神飽滿', cls: 'state-high' };
+    const PORTRAIT_ASSETS = {
+      admin: {
+        high: 'assets/portraits/morale_high.png',
+        mid:  'assets/portraits/morale_mid.png',
+        low:  'assets/portraits/morale_low.png',
+        zero: 'assets/portraits/morale_zero.png'
+      },
+      engineer: {
+        high: 'assets/portraits/eng_high.png',
+        mid:  'assets/portraits/eng_mid.png',
+        low:  'assets/portraits/eng_low.png',
+        zero: 'assets/portraits/eng_low.png'
+      }
+    };
+
+    const ENDING_ASSETS = {
+      burnout:  'assets/endings/ending_burnout.png',
+      freedom:  'assets/endings/ending_freedom.png',
+      manager:  'assets/endings/ending_manager.png',
+      ontime:   'assets/endings/ending_ontime.png',
+      firehero: 'assets/endings/ending_firehero.png',
+      survivor: 'assets/endings/ending_survivor.png'
+    };
+
+    function getPortraitInfo(morale, roleId = (state ? state.role : 'admin')) {
+      const set = PORTRAIT_ASSETS[roleId] || PORTRAIT_ASSETS.admin;
+      if (morale <= 0) return { src: set.zero, label: '靈魂出竅', cls: 'state-zero' };
+      if (morale <= 4) return { src: set.low,  label: '瀕臨崩潰', cls: 'state-low' };
+      if (morale <= 8) return { src: set.mid,  label: '略顯疲憊', cls: 'state-mid' };
+      return { src: set.high, label: '精神飽滿', cls: 'state-high' };
     }
 
     function updatePortrait(morale, isPreview = false) {
@@ -2001,8 +2074,9 @@
       const nextGoal = Math.max(1, FLOORS[nextFloor].goals[nextWIdx] + state.nextDayGoalDelta);
 
       const bossIntro = state.dayIndex === 3 ? `<div style="margin-bottom:4px;color:var(--md-primary)">💡 明天是本層週五 BOSS（考核官），規則先秀給你看：</div>` : '';
+      const nextBoss = FLOORS[nextFloor].boss;
       const bossNotice = nextWIdx === 4
-        ? `<div class="ending-card" style="border-color:var(--md-error)">${bossIntro}<strong>明日考核｜${FLOORS[nextFloor].boss.name}</strong><div class="meta">${FLOORS[nextFloor].boss.rule}</div></div>`
+        ? `<div class="ending-card" style="border-color:var(--md-error)">${bossIntro}<div class="boss-banner-left"><img class="boss-avatar" src="${BOSS_ASSETS[nextBoss.id]}" alt="${escapeHtml(nextBoss.name)}"><div><strong>明日考核｜${nextBoss.name}</strong><div class="meta">${nextBoss.rule}</div></div></div></div>`
         : '';
       const fatigueNote = state.nextDayFatigue ? `<p style="color:var(--md-error)">提醒：今天加過班，明早到班 −1 精神。</p>` : '';
 
@@ -2176,7 +2250,7 @@
         let extra = '';
         if (fIdx === 0) extra = state.boss1Triggered ? '（已加單 +1）' : (state.plays >= 2 ? '（已安全）' : '');
         if (fIdx === 2) extra = `（目前加班附加 −${state.boss3HighCount}）`;
-        bossBanner.innerHTML = `<strong>週五考核｜${floorObj.boss.name}</strong><span>${floorObj.boss.rule} ${extra}</span>`;
+        bossBanner.innerHTML = `<div class="boss-banner-left"><img class="boss-avatar" src="${BOSS_ASSETS[floorObj.boss.id]}" alt="${escapeHtml(floorObj.boss.name)}"><strong>週五考核｜${floorObj.boss.name}</strong></div><span>${floorObj.boss.rule} ${extra}</span>`;
       } else {
         bossBanner.classList.add('hidden');
       }
@@ -2413,7 +2487,8 @@
 
       const listHtml = ENDINGS.map(e => {
         const ok = profile.unlockedEndings.includes(e.id);
-        return `<div class="ending-card ${ok ? 'unlocked' : ''}"><strong>${ok ? '✓ ' : '🔒 '}${escapeHtml(e.name)}</strong><div class="meta">條件：${escapeHtml(e.cond)}</div>${ok ? `<div style="margin-top:4px">${escapeHtml(e.epilogue)}</div>` : ''}</div>`;
+        const thumb = ok && ENDING_ASSETS[e.id] ? `<img class="ending-thumb" src="${ENDING_ASSETS[e.id]}" alt="${escapeHtml(e.name)}">` : '';
+        return `<div class="ending-card ${ok ? 'unlocked' : ''}"><strong>${ok ? '✓ ' : '🔒 '}${escapeHtml(e.name)}</strong><div class="meta">條件：${escapeHtml(e.cond)}</div>${ok ? `<div style="margin-top:4px">${escapeHtml(e.epilogue)}</div>${thumb}` : ''}</div>`;
       }).join('');
 
       openModal({
