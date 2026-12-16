@@ -1765,7 +1765,7 @@
       determineEnding(state) {
         if (state.morale <= 0) return ENDINGS[0];
         if (state.mode === 'demo') {
-          return { id: 'demo_clear', order: 0, name: '試用組通關（首週試玩）', cond: '完成 1F 五個工作日。', epilogue: '你撐過了第一週！完整三週模式還有 2F、3F 與六個正式結局。' };
+          return { id: 'demo_clear', order: 0, name: '試用組通關（首週試玩）', nameEn: 'First Week Complete', epilogueEn: 'You made it through your first week! Play the full three weeks to explore floors 2 and 3 and discover six endings.', cond: '完成 1F 五個工作日。', epilogue: '你撐過了第一週！完整三週模式還有 2F、3F 與六個正式結局。' };
         }
         if (state.perfectDays === state.totalDays && state.overtimeCount === 0) return ENDINGS[1];
         if (state.perfectDays === state.totalDays && state.overtimeCount > 0) return ENDINGS[2];
@@ -2443,7 +2443,8 @@
       selectedSlot = null;
 
       if (!sim.survived) {
-        state.lastLossReason = `第 ${state.dayIndex + 1} 天打卡缺口 ${sim.deficit}，補件扣 ${sim.penalty} 精神歸零。`;
+        state.lastLossReason = L(`第 ${state.dayIndex + 1} 天打卡缺口 ${sim.deficit}，補件扣 ${sim.penalty} 精神歸零。`,
+          `Day ${state.dayIndex + 1}: You clocked out ${sim.deficit} Progress short. The penalty of ${sim.penalty} Morale ended your run.`);
         state.dayLogs.push(`打卡下班：補件 −${sim.penalty}，精神歸零。`);
         SoundEngine.playSfx('fail');
         SaveService.saveRun(state);
@@ -2576,9 +2577,9 @@
         if (state.mode === 'full') {
           const b = profile.bestByRole[state.role];
           if (b) {
-            if (survivedDays > b.bestDays) { b.bestDays = survivedDays; newRecordTags.push('存活天數'); }
-            if (state.perfectDays > b.bestPerfect) { b.bestPerfect = state.perfectDays; newRecordTags.push('達標天數'); }
-            if (onTimeDays > b.bestOnTime) { b.bestOnTime = onTimeDays; newRecordTags.push('準時下班'); }
+            if (survivedDays > b.bestDays) { b.bestDays = survivedDays; newRecordTags.push(L('存活天數', 'Days survived')); }
+            if (state.perfectDays > b.bestPerfect) { b.bestPerfect = state.perfectDays; newRecordTags.push(L('達標天數', 'Goals met')); }
+            if (onTimeDays > b.bestOnTime) { b.bestOnTime = onTimeDays; newRecordTags.push(L('準時下班', 'On-time days')); }
             b.runs += 1;
             if (state.morale > 0) b.wins += 1;
           }
@@ -2595,34 +2596,37 @@
         SaveService.clearRun();
       }
 
+      const title = L(ending.name, ending.nameEn);
+      const epilogue = L(ending.epilogue, ending.epilogueEn);
+      const role = roleName(state.role);
       const endPortrait = getPortraitInfo(state.morale);
       const endBanner = ENDING_ASSETS[ending.id];
       const lossBlock = state.morale <= 0 && state.lastLossReason
-        ? `<p style="color:var(--md-error)"><strong>最後代價：</strong>${escapeHtml(state.lastLossReason)}</p>` : '';
+        ? `<p style="color:var(--md-error)"><strong>${L('最後代價：', 'Final cost: ')}</strong>${escapeHtml(state.lastLossReason)}</p>` : '';
       const recordBlock = newRecordTags.length
-        ? `<p style="color:var(--md-tertiary);margin:4px 0 0"><strong>★ 刷新「${ROLES[state.role].name}」最佳紀錄：</strong>${newRecordTags.join('、')}</p>` : '';
+        ? `<p style="color:var(--md-tertiary);margin:4px 0 0"><strong>${L(`★ 刷新「${role}」最佳紀錄：`, `★ New personal best for ${role}: `)}</strong>${newRecordTags.join(L('、', ', '))}</p>` : '';
       const visualBlock = endBanner
-        ? `<img class="ending-banner" src="${endBanner}" alt="${escapeHtml(ending.name)}"><p style="margin-top:0">${escapeHtml(ending.epilogue)}</p>${lossBlock}${recordBlock}`
-        : `<div class="ending-hero"><img class="ending-portrait" src="${endPortrait.src}" alt="${endPortrait.label}"><div><p style="margin-top:0">${escapeHtml(ending.epilogue)}</p>${lossBlock}${recordBlock}</div></div>`;
+        ? `<img class="ending-banner" src="${endBanner}" alt="${escapeHtml(title)}"><p style="margin-top:0">${escapeHtml(epilogue)}</p>${lossBlock}${recordBlock}`
+        : `<div class="ending-hero"><img class="ending-portrait" src="${endPortrait.src}" alt="${endPortrait.label}"><div><p style="margin-top:0">${escapeHtml(epilogue)}</p>${lossBlock}${recordBlock}</div></div>`;
 
       openModal({
-        kicker: state.mode === 'demo' ? '首週試玩週報' : '人事結算單',
-        title: ending.name,
+        kicker: state.mode === 'demo' ? L('首週試玩週報', 'First-week report') : L('人事結算單', 'HR report'),
+        title,
         bodyHtml: `
           ${visualBlock}
           <div class="deck-list">
-            <div class="deck-item"><div><strong>職務 · 種子</strong><div class="meta">${ROLES[state.role].name} · ${escapeHtml(state.seedDisplay)}</div></div></div>
-            <div class="deck-item"><div><strong>存活 · 準時下班</strong><div class="meta">存活 ${survivedDays}/${state.totalDays} 天 · 準時 ${onTimeDays} 天</div></div></div>
-            <div class="deck-item"><div><strong>達標 · 加班</strong><div class="meta">達標 ${state.perfectDays} 天 · 加班 ${state.overtimeCount} 次</div></div></div>
-            <div class="deck-item"><div><strong>最高單日 · 剩餘血量</strong><div class="meta">${state.maxDayProgress} · HP ${state.morale}/${MAX_MORALE}</div></div></div>
+            <div class="deck-item"><div><strong>${L('職務 · 種子', 'Role · Seed')}</strong><div class="meta">${role} · ${escapeHtml(state.seedDisplay)}</div></div></div>
+            <div class="deck-item"><div><strong>${L('存活 · 準時下班', 'Days survived · On-time days')}</strong><div class="meta">${L(`存活 ${survivedDays}/${state.totalDays} 天 · 準時 ${onTimeDays} 天`, `${survivedDays}/${state.totalDays} days survived · ${onTimeDays} on time`)}</div></div></div>
+            <div class="deck-item"><div><strong>${L('達標 · 加班', 'Goals met · Overtime')}</strong><div class="meta">${L(`達標 ${state.perfectDays} 天 · 加班 ${state.overtimeCount} 次`, `Goals met: ${state.perfectDays} · Overtime: ${state.overtimeCount}`)}</div></div></div>
+            <div class="deck-item"><div><strong>${L('最高單日 · 剩餘血量', 'Best daily Progress · Remaining Morale')}</strong><div class="meta">${state.maxDayProgress} · HP ${state.morale}/${MAX_MORALE}</div></div></div>
           </div>
         `,
         options: [
-          { label: '同種子再挑戰一次', variant: 'primary',
+          { label: L('同種子再挑戰一次', 'Retry with the same seed'), variant: 'primary',
             onClick: () => { state = createNewRun({ roleId: state.role, mode: state.mode, seedInput: state.seedDisplay, useFixedDay1: state.useFixedDay1 }); SaveService.saveRun(state); showGame(); } },
-          { label: '開全新隨機局',
+          { label: L('開全新隨機局', 'Start a new random run'),
             onClick: () => { state = createNewRun({ roleId: state.role, mode: state.mode, seedInput: '', useFixedDay1: false }); SaveService.saveRun(state); showGame(); } },
-          { label: '回主選單', variant: 'ghost', onClick: () => { state = null; showMenu(); } }
+          { label: L('回主選單', 'Back to menu'), variant: 'ghost', onClick: () => { state = null; showMenu(); } }
         ],
         allowEsc: false
       });
