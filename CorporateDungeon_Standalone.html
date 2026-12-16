@@ -949,6 +949,7 @@
         </div>
       </div>
       <nav class="toolbar" aria-label="主要功能">
+        <button type="button" class="btn-ghost" id="btn-mute" aria-pressed="false" title="切換靜音">🔊 音效</button>
         <button type="button" class="btn-ghost hidden" id="btn-deck">牌組</button>
         <button type="button" class="btn-ghost hidden" id="btn-log">紀錄</button>
         <button type="button" class="btn-ghost" id="btn-endings">結局簿</button>
@@ -1655,8 +1656,14 @@
 
     const SaveService = {
       loadSettings() {
-        try { return Object.assign({ fontScale: 1, reducedMotion: false }, JSON.parse(localStorage.getItem(SAVE_KEY_SETTINGS) || 'null') || {}); }
-        catch { return { fontScale: 1, reducedMotion: false }; }
+        try {
+          return Object.assign(
+            { fontScale: 1, reducedMotion: false, bgmVol: 0.35, sfxVol: 0.7, muted: false, muteOnBlur: true },
+            JSON.parse(localStorage.getItem(SAVE_KEY_SETTINGS) || 'null') || {}
+          );
+        } catch {
+          return { fontScale: 1, reducedMotion: false, bgmVol: 0.35, sfxVol: 0.7, muted: false, muteOnBlur: true };
+        }
       },
       saveSettings(cfg) { try { localStorage.setItem(SAVE_KEY_SETTINGS, JSON.stringify(cfg)); } catch {} },
       loadProfile() {
@@ -1687,6 +1694,171 @@
       },
       clearRun() { try { localStorage.removeItem(SAVE_KEY_RUN); } catch {} }
     };
+
+    // =========================================================================
+    // 4.5 SOUND ENGINE (Web Audio API: 8 SFX + 2 Looping BGMs + Blur Mute)
+    // =========================================================================
+    const SoundEngine = (() => {
+      let ctx = null;
+      let masterGain = null;
+      let bgmGain = null;
+      let sfxGain = null;
+      let bgmTimer = null;
+      let currentTrack = null; // 'normal' | 'boss' | null
+      let stepIdx = 0;
+      let isWindowBlurred = false;
+      const lastSfxTime = {};
+
+      // 兩段可循環配樂（MIDI 音高，0 表示休止符）
+      const TRACKS = {
+        normal: {
+          tempoMs: 260,
+          lead: [64, 0, 67, 69, 0, 67, 64, 62, 60, 0, 62, 64, 0, 67, 64, 0],
+          bass: [48, 0, 48, 0, 53, 0, 53, 0, 55, 0, 55, 0, 48, 0, 52, 0]
+        },
+        boss: {
+          tempoMs: 205,
+          lead: [64, 67, 69, 0, 71, 69, 67, 64, 62, 64, 67, 0, 66, 64, 62, 59],
+          bass: [45, 45, 0, 45, 48, 48, 0, 48, 50, 50, 0, 50, 47, 47, 45, 0]
+        }
+      };
+
+      function midiToFreq(m) {
+        return 440 * Math.pow(2, (m - 69) / 12);
+      }
+
+      function ensureCtx() {
+        if (ctx) {
+          if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+          return ctx;
+        }
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        try {
+          ctx = new AudioCtx();
+          masterGain = ctx.createGain();
+          bgmGain = ctx.createGain();
+          sfxGain = ctx.createGain();
+          bgmGain.connect(masterGain);
+          sfxGain.connect(masterGain);
+          masterGain.connect(ctx.destination);
+          syncVolumes();
+          return ctx;
+        } catch {
+          return null;
+        }
+      }
+
+      function syncVolumes() {
+        if (!ctx || !masterGain || !bgmGain || !sfxGain) return;
+        const now = ctx.currentTime;
+        const silent = Boolean(settings.muted) || (Boolean(settings.muteOnBlur) && isWindowBlurred);
+        masterGain.gain.cancelScheduledValues(now);
+        masterGain.gain.setTargetAtTime(silent ? 0 : 1, now, 0.03);
+        bgmGain.gain.cancelScheduledValues(now);
+        bgmGain.gain.setTargetAtTime(Number(settings.bgmVol ?? 0.35) * 0.22, now, 0.04);
+        sfxGain.gain.cancelScheduledValues(now);
+        sfxGain.gain.setTargetAtTime(Number(settings.sfxVol ?? 0.7) * 0.45, now, 0.03);
+      }
+
+      function tone({ freq, endFreq = null, type = 'triangle', startOffset = 0, duration = 0.12, gainVal = 0.5, target = 'sfx' }) {
+        const c = ensureCtx();
+        if (!c) return;
+        const t0 = c.currentTime + startOffset;
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t0);
+        if (endFreq != null) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t0 + duration);
+        }
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(gainVal, t0 + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+        osc.connect(g);
+        g.connect(target === 'bgm' ? bgmGain : sfxGain);
+        osc.start(t0);
+        osc.stop(t0 + duration + 0.02);
+      }
+
+      function playSfx(name) {
+        if (settings.muted || (settings.muteOnBlur && isWindowBlurred)) return;
+        const nowMs = Date.now();
+        if (lastSfxTime[name] && nowMs - lastSfxTime[name] < 70) return; // 防連點疊音過大
+        lastSfxTime[name] = nowMs;
+
+        switch (name) {
+          case 'draw':
+            tone({ freq: 380, endFreq: 560, type: 'triangle', duration: 0.08, gainVal: 0.4 });
+            tone({ freq: 520, endFreq: 680, type: 'triangle', startOffset: 0.05, duration: 0.07, gainVal: 0.3 });
+            break;
+          case 'play':
+            tone({ freq: 440, endFreq: 320, type: 'triangle', duration: 0.08, gainVal: 0.5 });
+            break;
+          case 'buff':
+            tone({ freq: 523, type: 'triangle', startOffset: 0, duration: 0.1, gainVal: 0.45 });
+            tone({ freq: 659, type: 'triangle', startOffset: 0.06, duration: 0.1, gainVal: 0.45 });
+            tone({ freq: 784, type: 'triangle', startOffset: 0.12, duration: 0.16, gainVal: 0.5 });
+            break;
+          case 'error':
+            tone({ freq: 210, endFreq: 165, type: 'sawtooth', duration: 0.1, gainVal: 0.35 });
+            tone({ freq: 165, endFreq: 140, type: 'sawtooth', startOffset: 0.1, duration: 0.12, gainVal: 0.35 });
+            break;
+          case 'overtime':
+            tone({ freq: 330, endFreq: 220, type: 'square', duration: 0.16, gainVal: 0.3 });
+            tone({ freq: 220, endFreq: 165, type: 'square', startOffset: 0.14, duration: 0.22, gainVal: 0.3 });
+            break;
+          case 'clockout':
+            tone({ freq: 880, type: 'square', startOffset: 0, duration: 0.07, gainVal: 0.32 });
+            tone({ freq: 1175, type: 'square', startOffset: 0.08, duration: 0.14, gainVal: 0.36 });
+            break;
+          case 'perfect':
+            [523, 659, 784, 1046].forEach((f, idx) =>
+              tone({ freq: f, type: 'triangle', startOffset: idx * 0.065, duration: 0.18, gainVal: 0.45 })
+            );
+            break;
+          case 'fail':
+            [392, 349, 311, 233].forEach((f, idx) =>
+              tone({ freq: f, type: 'sawtooth', startOffset: idx * 0.11, duration: 0.2, gainVal: 0.28 })
+            );
+            break;
+        }
+      }
+
+      function tickBgm() {
+        if (!currentTrack || !ctx || ctx.state !== 'running') return;
+        const tr = TRACKS[currentTrack];
+        if (!tr) return;
+        const i = stepIdx % tr.lead.length;
+        stepIdx = (stepIdx + 1) % tr.lead.length;
+        const leadNote = tr.lead[i];
+        const bassNote = tr.bass[i];
+        if (leadNote > 0) {
+          tone({ freq: midiToFreq(leadNote), type: currentTrack === 'boss' ? 'square' : 'triangle', duration: (tr.tempoMs / 1000) * 0.85, gainVal: currentTrack === 'boss' ? 0.28 : 0.42, target: 'bgm' });
+        }
+        if (bassNote > 0) {
+          tone({ freq: midiToFreq(bassNote), type: 'sine', duration: (tr.tempoMs / 1000) * 0.9, gainVal: 0.55, target: 'bgm' });
+        }
+      }
+
+      function setBgm(trackName) {
+        if (trackName === currentTrack) return;
+        currentTrack = trackName;
+        if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+        stepIdx = 0;
+        if (trackName && TRACKS[trackName]) {
+          ensureCtx();
+          bgmTimer = setInterval(tickBgm, TRACKS[trackName].tempoMs);
+        }
+      }
+
+      function handleBlur(blurred) {
+        isWindowBlurred = blurred;
+        syncVolumes();
+      }
+
+      return { ensureCtx, syncVolumes, playSfx, setBgm, handleBlur };
+    })();
 
     // =========================================================================
     // 5. DIRECTOR
@@ -1789,6 +1961,7 @@
       s.lastMessage = Rules.isFriday(s)
         ? `週五考核：注意「${FLOORS[Math.floor(s.dayIndex / 5)].boss.name}」規則。`
         : '滑過手牌看結果，點擊或按 1–5 出牌。';
+      SoundEngine.playSfx('draw');
     }
 
     // =========================================================================
@@ -1800,6 +1973,12 @@
     function applySettings() {
       document.documentElement.style.setProperty('--font-scale', String(settings.fontScale));
       document.body.classList.toggle('reduced-motion', Boolean(settings.reducedMotion));
+      const muteBtn = $('btn-mute');
+      if (muteBtn) {
+        muteBtn.setAttribute('aria-pressed', String(Boolean(settings.muted)));
+        muteBtn.textContent = settings.muted ? '🔇 靜音' : '🔊 音效';
+      }
+      SoundEngine.syncVolumes();
     }
 
     function escapeHtml(str) {
@@ -1832,6 +2011,7 @@
 
     function showMenu() {
       document.body.classList.toggle('tut-focus-mode', false);
+      SoundEngine.setBgm(null);
       $('view-menu').classList.remove('hidden');
       $('view-game').classList.add('hidden');
       $('top-day-pill').classList.add('hidden');
@@ -1866,6 +2046,7 @@
       $('btn-deck').classList.remove('hidden');
       $('btn-log').classList.remove('hidden');
       $('btn-menu').classList.remove('hidden');
+      SoundEngine.setBgm(Rules.isFriday(state) ? 'boss' : 'normal');
       render();
       checkPhaseModal();
     }
@@ -1954,6 +2135,7 @@
       }
 
       if (sim.summary.lethal) {
+        SoundEngine.playSfx('error');
         openModal({
           kicker: '警告',
           title: `打出「${sim.summary.cardName}」會精神歸零`,
@@ -1995,6 +2177,17 @@
         state.lastLossReason = s.forcedClockOut
           ? `「${s.cardName}」強制打卡扣 ${s.forcedClockOut.penalty} 精神歸零。`
           : `第 ${state.plays} 手打出「${s.cardName}」導致精神歸零。`;
+        SoundEngine.playSfx('fail');
+      } else if (s.forcedClockOut) {
+        SoundEngine.playSfx('clockout');
+      } else if (state.plays === 4) {
+        SoundEngine.playSfx('overtime');
+      } else if (s.exactHit) {
+        SoundEngine.playSfx('perfect');
+      } else if (s.addedBuff > 0 || s.cardId === 15) {
+        SoundEngine.playSfx('buff');
+      } else {
+        SoundEngine.playSfx('play');
       }
 
       SaveService.saveRun(state);
@@ -2006,6 +2199,7 @@
       if (!state || state.phase !== 'play') return;
       const sim = Rules.resolveClockOut(state);
       if (!sim.survived) {
+        SoundEngine.playSfx('error');
         openModal({
           kicker: '警告',
           title: '現在打卡會精神歸零',
@@ -2030,11 +2224,14 @@
       if (!sim.survived) {
         state.lastLossReason = `第 ${state.dayIndex + 1} 天打卡缺口 ${sim.deficit}，補件扣 ${sim.penalty} 精神歸零。`;
         state.dayLogs.push(`打卡下班：補件 −${sim.penalty}，精神歸零。`);
+        SoundEngine.playSfx('fail');
         SaveService.saveRun(state);
         render();
         openEndingModal();
         return;
       }
+
+      SoundEngine.playSfx(sim.met ? 'perfect' : 'clockout');
 
       state.lastMessage = sim.met ? `達標下班（${state.progress}/${state.goal}）！` : `補件 −${sim.penalty}，剩餘精神 ${state.morale}。`;
       state.dayLogs.push(state.lastMessage);
@@ -2133,12 +2330,14 @@
     function advanceToNextDay() {
       state.dayIndex += 1;
       beginDay(state);
+      SoundEngine.setBgm(Rules.isFriday(state) ? 'boss' : 'normal');
       SaveService.saveRun(state);
       render();
       checkPhaseModal();
     }
 
     function openEndingModal() {
+      SoundEngine.setBgm(null);
       const ending = Rules.determineEnding(state);
       const survivedDays = state.morale > 0 ? state.totalDays : state.dayIndex + 1;
       const onTimeDays = Math.max(0, survivedDays - state.overtimeCount);
@@ -2501,11 +2700,28 @@
     }
 
     function openSettingsModal() {
+      const bgmPct = Math.round((settings.bgmVol ?? 0.35) * 100);
+      const sfxPct = Math.round((settings.sfxVol ?? 0.7) * 100);
       openModal({
         kicker: '選項',
-        title: '顯示設定',
+        title: '音量與顯示設定',
         bodyHtml: `
           <div style="display:flex;flex-direction:column;gap:12px">
+            <label style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+              <span>配樂音量（<span id="lbl-bgm">${bgmPct}%</span>）</span>
+              <input id="opt-bgm" type="range" min="0" max="100" value="${bgmPct}" style="width:160px">
+            </label>
+            <label style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+              <span>音效音量（<span id="lbl-sfx">${sfxPct}%</span>）</span>
+              <input id="opt-sfx" type="range" min="0" max="100" value="${sfxPct}" style="width:160px">
+            </label>
+            <label style="display:flex;align-items:center;gap:8px">
+              <input id="opt-muted" type="checkbox" ${settings.muted ? 'checked' : ''}> 全部靜音
+            </label>
+            <label style="display:flex;align-items:center;gap:8px">
+              <input id="opt-blur-mute" type="checkbox" ${settings.muteOnBlur ? 'checked' : ''}> 視窗切換至背景時自動靜音
+            </label>
+            <hr style="border:none;border-top:1px solid var(--md-outline-variant);margin:2px 0">
             <label style="display:flex;justify-content:space-between;align-items:center">
               <span>文字大小</span>
               <select id="opt-scale" style="background:var(--md-surface-container);color:var(--md-on-surface);border:1px solid var(--md-outline-variant);padding:6px 10px;border-radius:8px">
@@ -2519,15 +2735,47 @@
             </label>
           </div>
         `,
-        options: [{
-          label: '儲存', variant: 'primary', autofocus: true,
-          onClick: () => {
-            settings = { fontScale: Number($('opt-scale')?.value || 1), reducedMotion: Boolean($('opt-motion')?.checked) };
-            SaveService.saveSettings(settings);
-            applySettings();
+        options: [
+          {
+            label: '試聽打卡音效', variant: 'tonal',
+            onClick: () => {
+              settings.bgmVol = Number($('opt-bgm')?.value || 35) / 100;
+              settings.sfxVol = Number($('opt-sfx')?.value || 70) / 100;
+              settings.muted = Boolean($('opt-muted')?.checked);
+              SoundEngine.syncVolumes();
+              SoundEngine.playSfx('clockout');
+              openSettingsModal();
+            }
+          },
+          {
+            label: '儲存並關閉', variant: 'primary', autofocus: true,
+            onClick: () => {
+              settings = {
+                fontScale: Number($('opt-scale')?.value || 1),
+                reducedMotion: Boolean($('opt-motion')?.checked),
+                bgmVol: Number($('opt-bgm')?.value || 35) / 100,
+                sfxVol: Number($('opt-sfx')?.value || 70) / 100,
+                muted: Boolean($('opt-muted')?.checked),
+                muteOnBlur: Boolean($('opt-blur-mute')?.checked)
+              };
+              SaveService.saveSettings(settings);
+              applySettings();
+            }
           }
-        }],
+        ],
         allowEsc: true
+      });
+      const bgmEl = $('opt-bgm');
+      const sfxEl = $('opt-sfx');
+      if (bgmEl) bgmEl.addEventListener('input', () => {
+        $('lbl-bgm').textContent = `${bgmEl.value}%`;
+        settings.bgmVol = Number(bgmEl.value) / 100;
+        SoundEngine.syncVolumes();
+      });
+      if (sfxEl) sfxEl.addEventListener('input', () => {
+        $('lbl-sfx').textContent = `${sfxEl.value}%`;
+        settings.sfxVol = Number(sfxEl.value) / 100;
+        SoundEngine.syncVolumes();
       });
     }
 
@@ -2578,6 +2826,20 @@
         });
       } else startFresh();
     });
+
+    $('btn-mute').addEventListener('click', () => {
+      SoundEngine.ensureCtx();
+      settings.muted = !settings.muted;
+      SaveService.saveSettings(settings);
+      applySettings();
+      if (!settings.muted) SoundEngine.playSfx('play');
+    });
+    document.addEventListener('pointerdown', () => SoundEngine.ensureCtx(), { once: true });
+    document.addEventListener('visibilitychange', () => SoundEngine.handleBlur(document.hidden));
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('blur', () => SoundEngine.handleBlur(true));
+      window.addEventListener('focus', () => SoundEngine.handleBlur(false));
+    }
 
     $('btn-continue').addEventListener('click', () => { const saved = SaveService.loadRun(); if (saved) { state = saved; showGame(); } });
     $('btn-how').addEventListener('click', openHowToModal);
