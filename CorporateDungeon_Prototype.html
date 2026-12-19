@@ -221,6 +221,12 @@
       flex-wrap: wrap;
     }
 
+    .desktop .toolbar { justify-content: flex-end; }
+    .desktop .toolbar button { padding-inline: 9px; }
+    .desktop .top-pill { flex-wrap: wrap; overflow-wrap: anywhere; }
+    .desktop .brand { min-width: 0; }
+    #save-notice { margin: 0 0 12px; padding: 10px 16px; color: var(--md-error); background: var(--md-surface-container); border-radius: 12px; }
+
     /* Focus mode during Day 1 tutorial */
     .tut-focus-mode .toolbar,
     .tut-focus-mode #hud-seed {
@@ -247,7 +253,19 @@
       display: flex;
       align-items: center;
       gap: 20px;
-      margin-bottom: 20px;
+      margin: -28px -28px 18px;
+      padding: 22px 28px;
+      background: linear-gradient(90deg, #101625 10%, #101625ec 47%, #10162566), var(--office) center 52% / cover;
+      border-radius: var(--md-shape-xl) var(--md-shape-xl) 0 0;
+      border-bottom: 1px solid var(--md-outline-variant);
+    }
+    .menu-hero .shift { color: var(--md-tertiary); font-size: var(--text-sm); font-weight: 700; letter-spacing: .08em; }
+    .menu-view.demo .role-best { display: none; }
+    .menu-actions .btn-primary { flex: 1 auto; }
+    #btn-start { background: var(--md-tertiary); color: var(--md-on-tertiary); }
+    @media (max-width: 560px) {
+      .menu-hero { padding: 18px; gap: 12px; }
+      .menu-hero .menu-avatar { width: 56px; height: 56px; }
     }
     .menu-avatar {
       width: 88px;
@@ -266,8 +284,9 @@
     }
     .menu-hero p {
       margin: 0;
-      color: var(--md-on-surface-variant);
+      color: var(--md-on-surface);
       font-size: var(--text-body);
+      max-width: 31em;
     }
 
     .rule-chips {
@@ -872,6 +891,21 @@
       color: var(--md-on-surface-variant);
     }
     dialog .dlg-body strong { color: var(--md-on-surface); }
+    .week-recap { margin-top: 8px; font-size: var(--text-sm); }
+    @media (min-width: 700px) {
+      dialog:has(.week-recap) { max-width: min(94vw, 640px); }
+      dialog:has(.week-recap) .dlg-body { max-height: calc(100dvh - 224px); }
+      dialog:has(.week-recap) .ending-portrait { width: 64px; height: 64px; }
+      dialog:has(.week-recap) .ending-hero p { margin: 0; }
+      dialog:has(.week-recap) .deck-list { grid-template-columns: repeat(2, 1fr); }
+      dialog:has(.week-recap) .dlg-options { flex-direction: row; }
+      dialog:has(.week-recap) .dlg-choice { flex: 1; align-items: center; justify-content: center; text-align: center; }
+    }
+    .week-recap summary { color: var(--md-primary); cursor: pointer; padding: 6px 0; }
+    .week-recap table { width: 100%; border-collapse: collapse; }
+    .week-recap th, .week-recap td { text-align: left; padding: 5px 3px; border-bottom: 1px solid var(--md-outline-variant); }
+    .week-recap .met { color: var(--md-morale); }
+    .week-recap .missed { color: var(--md-error); }
     .dlg-options {
       display: flex;
       flex-direction: column;
@@ -1005,8 +1039,10 @@
         <button type="button" class="btn-ghost" id="btn-endings">結局簿</button>
         <button type="button" class="btn-ghost" id="btn-settings">選項</button>
         <button type="button" class="btn-ghost hidden" id="btn-menu">主選單</button>
+        <button type="button" class="btn-ghost hidden" id="btn-fullscreen" aria-pressed="false">全螢幕 F11</button>
       </nav>
     </header>
+    <div id="save-notice" class="hidden" role="alert"></div>
 
     <main id="main-content" tabindex="-1">
       <!-- Main Menu View -->
@@ -1014,8 +1050,9 @@
         <div class="menu-hero">
           <img id="menu-avatar" class="menu-avatar" src="assets/portraits/morale_high.png" alt="明日再議新進員工">
           <div>
+            <div class="shift" id="menu-shift"></div>
             <h2 id="menu-heading">明日再議股份有限公司｜新人報到</h2>
-            <p id="menu-sub">撐過三層辦公室（15 個工作日）且精神不歸零就贏了。這不是打怪，是<strong>算止損與排順序</strong>的生存戰。</p>
+            <p id="menu-sub"></p>
           </div>
         </div>
 
@@ -1029,7 +1066,7 @@
             <span>沒做完也能下班，但少 1 點扣 2 血。</span>
           </div>
           <div class="rule-chip">
-            <strong>免費 3 張 · 第 4 張加班</strong>
+            <strong>正常 3 張 · 第 4 張加班</strong>
             <span>加班額外扣 3 血，明早再扣 1 血。</span>
           </div>
         </div>
@@ -1079,6 +1116,7 @@
           <button type="button" class="btn-primary hidden" id="btn-continue">繼續上次進度</button>
           <button type="button" class="btn-primary" id="btn-start">開始新局</button>
           <button type="button" class="btn-tonal" id="btn-how">玩法說明</button>
+          <button type="button" class="btn-ghost hidden" id="btn-quit">離開遊戲</button>
         </div>
       </section>
 
@@ -1127,7 +1165,7 @@
 
               <div class="meter-meta">
                 <span id="hud-clock" class="clock-pill">09:00</span>
-                <span id="hud-action-state">剩 3 次免費行動</span>
+                <span id="hud-action-state">剩 3 次正常行動</span>
               </div>
             </div>
           </div>
@@ -1141,7 +1179,7 @@
         </div>
 
         <div id="preview-box" class="preview-strip">
-          <div id="live-msg" class="preview-main" role="status" aria-live="polite">滑過手牌偷看結果，點擊或按 1–5 出牌。</div>
+          <div id="live-msg" class="preview-main" role="status" aria-live="polite">滑過或按 1–5 預覽，點擊或按 Enter 出牌。</div>
           <div id="preview-breakdown" class="preview-sub"></div>
         </div>
 
@@ -1450,7 +1488,7 @@
         bodyEn: '"The printer says out of paper. The tray says out of empathy."',
         options: [
           { key: 'A', label: '動手修理', labelEn: 'Fix it yourself', summary: '精神 −1，今天工作加成 +1', summaryEn: 'Morale −1, work buff +1 today', canPick: (s) => s.morale > 1, lockReason: () => L('精神不足', 'Not enough Morale'),
-            apply: (s) => { s.morale -= 1; s.workBuff += 1; s.activeEventNotes.push(L('工作加成 +1', 'Work buff +1')); } },
+            apply: (s) => { s.morale -= 1; s.workBuff += 1; } },
           { key: 'B', label: '去隔壁樓層印', labelEn: 'Walk to another floor', summary: '精神 +2，今天第 1 手進度 −1', summaryEn: 'Morale +2, play 1 Progress −1', canPick: () => true,
             apply: (s) => { s.morale = Math.min(MAX_MORALE, s.morale + 2); s.eventSlot1Mod -= 1; s.activeEventNotes.push(L('首手 −1', 'Play 1 −1')); } }
         ]
@@ -1464,7 +1502,7 @@
             lockReason: (s) => !s.deck.includes(5) ? L('牌組已無工作範本', 'Work Template removed') : L('精神不足', 'Not enough Morale'),
             apply: (s) => { s.morale -= 2; s.forceDrawCardId = 5; s.activeEventNotes.push(L('必抽工作範本', 'Draw Template')); } },
           { key: 'B', label: '沿用舊檔', labelEn: 'Use old file', summary: '今天補件少扣 1', summaryEn: 'Clock Out penalty −1 today', canPick: () => true,
-            apply: (s) => { s.penaltyReduce += 1; s.activeEventNotes.push(L('補件 −1', 'Penalty −1')); } }
+            apply: (s) => { s.penaltyReduce += 1; } }
         ]
       },
       {
@@ -1505,7 +1543,7 @@
         bodyEn: '"An anonymous engagement survey arrived—due before Clock Out."',
         options: [
           { key: 'A', label: '認真回覆', labelEn: 'Reply honestly', summary: '精神 −1，今天補件少扣 3', summaryEn: 'Morale −1, Clock Out penalty −3', canPick: (s) => s.morale > 1, lockReason: () => L('精神不足', 'Not enough Morale'),
-            apply: (s) => { s.morale -= 1; s.penaltyReduce += 3; s.activeEventNotes.push(L('補件 −3', 'Penalty −3')); } },
+            apply: (s) => { s.morale -= 1; s.penaltyReduce += 3; } },
           { key: 'B', label: '收進抽屜', labelEn: 'Hide in drawer', summary: '今天首張 0 進度牌多回 1 精神', summaryEn: 'First 0-Progress play +1 Morale', canPick: () => true,
             apply: (s) => { s.eventZeroBonus = true; s.activeEventNotes.push(L('首張 0 進度回 1', '1st 0-Prog +1')); } }
         ]
@@ -1780,27 +1818,55 @@
     // =========================================================================
     // 4. SAVE SERVICE
     // =========================================================================
-    const SAVE_KEY_RUN = 'cd_proto_v1_run';
-    const SAVE_KEY_PROFILE = 'cd_proto_v1_profile';
-    const SAVE_KEY_SETTINGS = 'cd_proto_v1_settings';
+    const desktop = window.dungeonDesktop;
+    const slotKeys = { run: 'cd_proto_v1_run', profile: 'cd_proto_v1_profile', settings: 'cd_proto_v1_settings' };
+    let saveStatus = desktop ? desktop.read().status : 'ok';
+    let fullscreen = false;
+
+    function readSlot(key) {
+      if (desktop) return desktop.read().data[key];
+      try { return JSON.parse(localStorage.getItem(slotKeys[key])); } catch { return null; }
+    }
+
+    function writeSlot(key, value) {
+      try {
+        if (desktop) {
+          saveStatus = desktop.commit(key, value);
+        } else {
+          if (value === null) localStorage.removeItem(slotKeys[key]);
+          else localStorage.setItem(slotKeys[key], JSON.stringify(value));
+          saveStatus = 'ok';
+        }
+      } catch { saveStatus = 'failed'; }
+      showSaveStatus();
+    }
+
+    function showSaveStatus() {
+      const notice = $('save-notice');
+      const messages = {
+        recovered: L('存檔損毀，已從上一個備份復原。', 'Save recovered from the last backup.'),
+        future: L('存檔來自較新版本，已保護原檔。請使用新版遊戲。', 'Newer save detected. Please update the game.'),
+        unreadable: L('無法讀取存檔或備份，已停止寫入。請檢查存檔資料夾。', 'Save unavailable. Writes blocked. Check the save folder.'),
+        failed: L('進度尚未儲存。請檢查磁碟空間與寫入權限。', 'Progress not saved. Check disk space and permissions.')
+      };
+      notice.textContent = messages[saveStatus] || '';
+      notice.classList.toggle('hidden', saveStatus === 'ok');
+      $('btn-start').disabled = saveStatus === 'future' || saveStatus === 'unreadable';
+    }
 
     const SaveService = {
       loadSettings() {
-        try {
-          return Object.assign(
-            { fontScale: 1, reducedMotion: false, bgmVol: 0.35, sfxVol: 0.7, muted: false, muteOnBlur: true, lang: 'zh' },
-            JSON.parse(localStorage.getItem(SAVE_KEY_SETTINGS) || 'null') || {}
-          );
-        } catch {
-          return { fontScale: 1, reducedMotion: false, bgmVol: 0.35, sfxVol: 0.7, muted: false, muteOnBlur: true, lang: 'zh' };
-        }
+        return Object.assign(
+          { fontScale: 1, reducedMotion: false, bgmVol: 0.35, sfxVol: 0.7, muted: false, muteOnBlur: true, lang: 'zh' },
+          readSlot('settings') || {}
+        );
       },
-      saveSettings(cfg) { try { localStorage.setItem(SAVE_KEY_SETTINGS, JSON.stringify(cfg)); } catch {} },
+      saveSettings(cfg) { writeSlot('settings', cfg); },
       loadProfile() {
         const emptyBest = () => ({ bestDays: 0, bestPerfect: 0, bestOnTime: 0, runs: 0, wins: 0 });
         const fallback = { unlockedEndings: [], history: [], bestByRole: { admin: emptyBest(), engineer: emptyBest() } };
         try {
-          const parsed = JSON.parse(localStorage.getItem(SAVE_KEY_PROFILE) || 'null');
+          const parsed = readSlot('profile');
           if (!parsed) return fallback;
           const prof = Object.assign(fallback, parsed);
           prof.bestByRole = Object.assign({ admin: emptyBest(), engineer: emptyBest() }, prof.bestByRole || {});
@@ -1809,20 +1875,19 @@
           return prof;
         } catch { return fallback; }
       },
-      saveProfile(prof) { try { localStorage.setItem(SAVE_KEY_PROFILE, JSON.stringify(prof)); } catch {} },
+      finish(prof) {
+        // Desktop commits the history entry and removes the active run in one file replacement.
+        writeSlot('profile', prof);
+        if (!desktop && saveStatus === 'ok') writeSlot('run', null);
+      },
       loadRun() {
-        try {
-          const data = JSON.parse(localStorage.getItem(SAVE_KEY_RUN) || 'null');
-          return (data && data.schemaVersion === 1) ? data : null;
-        } catch { return null; }
+        const data = readSlot('run');
+        return data?.schemaVersion === 1 ? data : null;
       },
       saveRun(runState) {
-        try {
-          if (!runState || runState.phase === 'ended') localStorage.removeItem(SAVE_KEY_RUN);
-          else localStorage.setItem(SAVE_KEY_RUN, JSON.stringify(runState));
-        } catch {}
-      },
-      clearRun() { try { localStorage.removeItem(SAVE_KEY_RUN); } catch {} }
+        checkpointPlayTime();
+        if (runState.phase !== 'ended') writeSlot('run', runState);
+      }
     };
 
     // =========================================================================
@@ -1999,6 +2064,28 @@
     let profile = SaveService.loadProfile();
     let selectedMenuRole = 'admin';
 
+    // Only count visible play. A resumed run never includes time spent away.
+    let visibleSince = null;
+    function checkpointPlayTime() {
+      if (visibleSince === null || !state?.week) return;
+      const now = performance.now();
+      state.week.elapsedMs += now - visibleSince;
+      visibleSince = now;
+    }
+
+    function durationText(ms) {
+      const sec = Math.floor(ms / 1000);
+      return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+    }
+
+    function recordDay(s) {
+      if (!s.week) return;
+      checkpointPlayTime();
+      s.week.days[s.dayIndex] = {
+        progress: s.progress, goal: s.goal, morale: s.morale, overtime: s.overtimeToday
+      };
+    }
+
     function createNewRun({ roleId, mode, seedInput, useFixedDay1 }) {
       const seedStr = String(seedInput || '').trim() || String(Math.floor(100000 + Math.random() * 900000));
       const baseSeed = hashSeed(seedStr);
@@ -2013,6 +2100,7 @@
       const s = {
         schemaVersion: 1, runId: `${Date.now()}_${seedStr}`, seedDisplay: seedStr,
         role: role.id, mode, totalDays,
+        week: mode === 'demo' ? { elapsedMs: 0, firstClockOutMs: null, days: [] } : null,
         useFixedDay1: Boolean(useFixedDay1), onboardingPending: Boolean(useFixedDay1),
         tutorialActive: Boolean(useFixedDay1), tutorialStep: 0,
         drawRng, eventRng, floorEventQueues,
@@ -2088,9 +2176,10 @@
           s.hand = shuffleWith(pool, s.drawRng).slice(0, 5);
         }
       }
+      const boss = FLOORS[Rules.floorIndex(s)].boss;
       s.lastMessage = Rules.isFriday(s)
-        ? `週五考核：注意「${FLOORS[Math.floor(s.dayIndex / 5)].boss.name}」規則。`
-        : '滑過手牌看結果，點擊或按 1–5 出牌。';
+        ? L(`週五考核：注意「${boss.name}」規則。`, `Friday review: Watch out for the ${boss.nameEn}.`)
+        : L('滑過或按 1–5 預覽，點擊或按 Enter 出牌。', 'Hover or press 1–5 to preview. Click or press Enter to play.');
       SoundEngine.playSfx('draw');
     }
 
@@ -2099,6 +2188,21 @@
     // =========================================================================
     const $ = (id) => document.getElementById(id);
     const modalEl = $('modal');
+
+    function updateMenuMode() {
+      const demo = $('select-mode').value === 'demo';
+      $('view-menu').classList.toggle('demo', demo);
+      $('view-menu').style.setProperty('--office', 'url("' + SCENE_ASSETS[demo ? '1_night' : '3_night'] + '")');
+      $('menu-shift').textContent = demo
+        ? L('1F 試用組　／　首週 5 天　·　約 5 分鐘', '1F PROBATION  /  5 DAYS  ·  ~5 MIN')
+        : L('1F → 3F　／　完整 15 天', '1F → 3F  /  15 DAYS');
+      $('menu-sub').textContent = demo
+        ? L('白天出牌趕進度，晚上選新牌或補眠。週五迎戰「臨時加單王」，考核後還有精神就過關。', 'Play cards to meet deadlines. Draft a card or sleep each night. Survive Friday’s Last-Minute Manager with at least 1 Morale.')
+        : L('連闖三層辦公室，每週五挑戰一位考核官。撐完 15 天，揭曉你的職場結局。', 'Climb three office floors. Face a reviewer each Friday and survive 15 days to discover your ending.');
+      $('btn-start').textContent = demo
+        ? L('開始遊戲 · 進入 1F', 'Start Game · Enter 1F')
+        : L('開始完整三週', 'Start Full Run');
+    }
 
     function applyLanguageToStaticDom() {
       const en = isEn();
@@ -2112,21 +2216,21 @@
       setTxt('btn-endings', en ? 'Endings' : '結局簿');
       setTxt('btn-settings', en ? 'Options' : '選項');
       setTxt('btn-menu', en ? 'Menu' : '主選單');
+      setTxt('btn-quit', en ? 'Quit Game' : '離開遊戲');
+      updateFullscreenButton();
+      showSaveStatus();
       setTxt('menu-heading', en ? 'Tomorrow Inc. | New Hire Desk' : '明日再議股份有限公司｜新人報到');
-      const subEl = $('menu-sub');
-      if (subEl) subEl.innerHTML = en
-        ? 'Survive 3 office floors (15 workdays) without Morale hitting 0. Not a monster brawler—a <strong>sequencing & stop-loss</strong> deckbuilder.'
-        : '撐過三層辦公室（15 個工作日）且精神不歸零就贏了。這不是打怪，是<strong>算止損與排順序</strong>的生存戰。';
+      updateMenuMode();
 
       const chipsEl = $('menu-rule-chips');
       if (chipsEl) chipsEl.innerHTML = en ? `
         <div class="rule-chip"><strong>Morale = HP</strong><span>Max 12, persists across days. 0 = game over.</span></div>
         <div class="rule-chip"><strong>Progress = Daily Goal</strong><span>Clock Out early anytime, but −2 Morale per point short.</span></div>
-        <div class="rule-chip"><strong>3 Free Plays · 4th = Overtime</strong><span>Overtime costs −3 extra Morale & −1 next morning.</span></div>
+        <div class="rule-chip"><strong>3 Normal Plays · 4th = Overtime</strong><span>Overtime costs −3 extra Morale & −1 next morning.</span></div>
       ` : `
         <div class="rule-chip"><strong>精神 ＝ 血條 (HP)</strong><span>上限 12，跨天不補滿，歸 0 出局。</span></div>
         <div class="rule-chip"><strong>進度 ＝ 今日作業</strong><span>沒做完也能下班，但少 1 點扣 2 血。</span></div>
-        <div class="rule-chip"><strong>免費 3 張 · 第 4 張加班</strong><span>加班額外扣 3 血，明早再扣 1 血。</span></div>
+        <div class="rule-chip"><strong>正常 3 張 · 第 4 張加班</strong><span>加班額外扣 3 血，明早再扣 1 血。</span></div>
       `;
 
       setTxt('role-name-admin', roleName('admin'));
@@ -2142,7 +2246,6 @@
       const seedIn = $('input-seed');
       if (seedIn) seedIn.placeholder = en ? 'Random' : '留空隨機';
       setTxt('lbl-tut-chk', en ? 'Enable Day 1 guide' : '開啟新手引導');
-      setTxt('btn-start', en ? 'New Run' : '開始新局');
       setTxt('btn-how', en ? 'How to Play' : '玩法說明');
       setTxt('lbl-morale', en ? 'Morale' : '精神 HP');
       setTxt('lbl-progress', en ? 'Progress' : '今日進度');
@@ -2185,11 +2288,16 @@
         act.appendChild(btn);
       });
       if (!modalEl.open) modalEl.showModal();
+      $('modal-body').scrollTop = 0;
+      modalEl.scrollTop = 0;
     }
 
     modalEl.addEventListener('cancel', (e) => { if (modalEl.dataset.allowEsc !== '1') e.preventDefault(); });
 
     function showMenu() {
+      visibleSince = null;
+      state = null;
+      selectedSlot = null;
       document.body.classList.toggle('tut-focus-mode', false);
       SoundEngine.setBgm(null);
       $('view-menu').classList.remove('hidden');
@@ -2228,6 +2336,8 @@
     }
 
     function showGame() {
+      selectedSlot = null;
+      visibleSince = state.week && !document.hidden ? performance.now() : null;
       $('view-menu').classList.add('hidden');
       $('view-game').classList.remove('hidden');
       $('top-day-pill').classList.remove('hidden');
@@ -2261,14 +2371,14 @@
           <p>撐過 <strong>${state.totalDays} 天</strong> 且精神不歸零就過關。</p>
           <div class="onboarding-grid">
             <div class="onboarding-item"><strong>精神＝血條，進度＝作業量</strong>今天目標 <strong>6</strong>。沒做完也能下班，但少 1 點扣 2 精神。</div>
-            <div class="onboarding-item"><strong>前 3 張免費，第 4 張加班</strong>加班多扣 3 精神＋明早再扣 1。滑過卡片就能先偷看結果。</div>
+            <div class="onboarding-item"><strong>前 3 張正常出牌，第 4 張加班</strong>加班多扣 3 精神＋明早再扣 1。滑過卡片就能先偷看結果。</div>
           </div>
           <p style="color:var(--md-morale);margin:0"><strong>職務能力：</strong>${rolePassive(state.role)}</p>
         `, `
           <p>Survive <strong>${state.totalDays} days</strong> without Morale hitting 0.</p>
           <div class="onboarding-grid">
             <div class="onboarding-item"><strong>Morale = HP, Progress = Daily Goal</strong>Today's goal is <strong>6</strong>. You can Clock Out early, at −2 Morale per point short.</div>
-            <div class="onboarding-item"><strong>3 Free Plays, 4th = Overtime</strong>Overtime costs −3 extra Morale plus −1 tomorrow morning. Hover any card to preview.</div>
+            <div class="onboarding-item"><strong>3 Normal Plays, 4th = Overtime</strong>Overtime costs −3 extra Morale plus −1 tomorrow morning. Hover any card to preview.</div>
           </div>
           <p style="color:var(--md-morale);margin:0"><strong>Role Passive:</strong> ${rolePassive(state.role)}</p>
         `),
@@ -2280,6 +2390,17 @@
         ],
         allowEsc: false
       });
+    }
+
+    function lastRewardText() {
+      const day = state.week?.days[state.dayIndex - 1];
+      if (!day) return '';
+      if (day.rewardId) {
+        const name = cardName(CARDS[day.rewardId]);
+        return L(`「${name}」已加入牌組，共 ${state.deck.length} 張。`, `${name} added. Deck size: ${state.deck.length}.`);
+      }
+      const heal = Math.min(3, MAX_MORALE - day.morale);
+      return L(`昨晚補眠，精神 +${heal}。`, `Last night’s sleep: +${heal} Morale.`);
     }
 
     function openEventModal() {
@@ -2309,7 +2430,7 @@
       openModal({
         kicker: `${L('辦公室來信', 'Office Mail')} · ${weekdayName(state.dayIndex % 5)}`,
         title: isEn() ? ev.titleEn : ev.title,
-        bodyHtml: `${jit}<p>${escapeHtml(isEn() ? ev.bodyEn : ev.body)}</p><p>${L('目前精神', 'Morale')} <strong>${state.morale}/${MAX_MORALE}</strong> · ${L('今日目標', 'Goal')} <strong>${state.goal}</strong></p>`,
+        bodyHtml: `${jit}<div style="color:var(--md-morale)">${escapeHtml(lastRewardText())}</div><p>${escapeHtml(isEn() ? ev.bodyEn : ev.body)}</p><p>${L('目前精神', 'Morale')} <strong>${state.morale}/${MAX_MORALE}</strong> · ${L('今日目標', 'Goal')} <strong>${state.goal}</strong></p>`,
         options: opts,
         allowEsc: false
       });
@@ -2362,6 +2483,7 @@
       if (!sim) return;
       const s = sim.summary;
       state = sim.nextState;
+      if (s.forcedClockOut) markClockOut();
       selectedSlot = null;
 
       if (!Array.isArray(state.playedTrail)) state.playedTrail = [];
@@ -2436,8 +2558,16 @@
       commitClockOut();
     }
 
+    function markClockOut() {
+      if (state.week && state.week.firstClockOutMs == null) {
+        checkpointPlayTime();
+        state.week.firstClockOutMs = state.week.elapsedMs;
+      }
+    }
+
     function commitClockOut() {
       if (!state || state.phase !== 'play') return;
+      markClockOut();
       const sim = Rules.resolveClockOut(state);
       state = sim.nextState;
       selectedSlot = null;
@@ -2465,6 +2595,7 @@
     }
 
     function finishWorkday(s) {
+      recordDay(s);
       if (s.dayIndex >= s.totalDays - 1) s.phase = 'ended';
       else prepareEveningOptions(s);
     }
@@ -2523,7 +2654,7 @@
           return {
             label: `${L('加入｜', 'Add | ')}${cardName(c)}（${typeLabel(c.type)}）`,
             sub: `${L('進度', 'Prog')} +${c.baseProg} · ${L('精神', 'Morale')} ${signStr(c.baseMorale)}｜${cardDesc(c)}`,
-            onClick: () => { state.deck.push(id); advanceToNextDay(); }
+            onClick: () => { state.deck.push(id); advanceToNextDay(id); }
           };
         });
         opts.push({
@@ -2551,19 +2682,45 @@
       openModal({ kicker: L('精簡牌組', 'Trim Deck'), title: L('選一張牌移出牌組', 'Choose a card to remove'), bodyHtml: `${deckRatioHtml(state.deck)}<p>${L(`目前 ${state.deck.length} 張（最低保留 8 張）。`, `Current deck: ${state.deck.length} (min 8).`)}</p>`, options: opts, allowEsc: false });
     }
 
-    function advanceToNextDay() {
+    function advanceToNextDay(rewardId = null) {
+      if (state.week) state.week.days[state.dayIndex].rewardId = rewardId;
       state.dayIndex += 1;
       beginDay(state);
+      const receipt = lastRewardText();
+      if (receipt) {
+        state.dayLogs.unshift(receipt);
+        if (state.phase === 'play') state.lastMessage = receipt;
+      }
       SoundEngine.setBgm(Rules.isFriday(state) ? 'boss' : 'normal');
       SaveService.saveRun(state);
       render();
       checkPhaseModal();
     }
 
+    function weekRecapHtml() {
+      if (!state.week) return '';
+      const rows = state.week.days.map((day, i) => {
+        const reward = day.rewardId ? cardName(CARDS[day.rewardId]) :
+          (day.morale === 0 ? L('出局', 'Out') : i === 4 ? L('通關', 'Clear') : L('補眠', 'Sleep'));
+        return `<tr><th scope="row">${weekdayName(i)}</th>
+          <td class="${day.progress >= day.goal ? 'met' : 'missed'}">${day.progress}/${day.goal}</td>
+          <td>${day.morale}</td><td>${day.overtime ? L('是', 'Yes') : '—'}</td><td>${escapeHtml(reward)}</td></tr>`;
+      }).join('');
+      const headers = L(['日期','進度','精神','加班','晚間'], ['Day','Goal','Morale','OT','Evening']);
+      const first = state.week.firstClockOutMs;
+      return `<details class="week-recap" open>
+        <summary>${L('每日戰況', 'Daily recap')} · ${L('遊玩時間', 'Play time')} ${durationText(state.week.elapsedMs)}</summary>
+        ${first == null ? '' : L('首次打卡 ', 'First Clock Out ') + durationText(first)}
+        <table><thead><tr>${headers.map(h => '<th scope="col">' + h + '</th>').join('')}</tr></thead>
+        <tbody>${rows}</tbody></table>
+      </details>`;
+    }
+
     function openEndingModal() {
       SoundEngine.setBgm(null);
       const ending = Rules.determineEnding(state);
-      const survivedDays = state.morale > 0 ? state.totalDays : state.dayIndex + 1;
+      if (state.morale <= 0) recordDay(state);
+      visibleSince = null;
       const completedDays = state.dayIndex + (state.morale > 0 ? 1 : 0);
       const completedOvertime = state.overtimeCount - (state.morale <= 0 && state.overtimeToday ? 1 : 0);
       const onTimeDays = completedDays - completedOvertime;
@@ -2571,13 +2728,13 @@
 
       if (!state.finalized) {
         state.finalized = true;
-        if (ending.id !== 'demo_clear' && !profile.unlockedEndings.includes(ending.id)) profile.unlockedEndings.push(ending.id);
+        if (state.mode === 'full' && !profile.unlockedEndings.includes(ending.id)) profile.unlockedEndings.push(ending.id);
 
         // 完整 15 日模式分別更新同職務三項最佳成績（不合成單一總分）
         if (state.mode === 'full') {
           const b = profile.bestByRole[state.role];
           if (b) {
-            if (survivedDays > b.bestDays) { b.bestDays = survivedDays; newRecordTags.push(L('存活天數', 'Days survived')); }
+            if (completedDays > b.bestDays) { b.bestDays = completedDays; newRecordTags.push(L('存活天數', 'Days survived')); }
             if (state.perfectDays > b.bestPerfect) { b.bestPerfect = state.perfectDays; newRecordTags.push(L('達標天數', 'Goals met')); }
             if (onTimeDays > b.bestOnTime) { b.bestOnTime = onTimeDays; newRecordTags.push(L('準時下班', 'On-time days')); }
             b.runs += 1;
@@ -2588,19 +2745,19 @@
         profile.history.unshift({
           date: new Date().toLocaleString('zh-TW'), endingId: ending.id, endingName: ending.name,
           roleId: state.role, role: ROLES[state.role].name, mode: state.mode, seed: state.seedDisplay,
-          dayReached: survivedDays, totalDays: state.totalDays,
+          dayReached: state.dayIndex + 1, totalDays: state.totalDays,
+          ...(state.week ? { elapsedMs: Math.floor(state.week.elapsedMs), firstClockOutMs: state.week.firstClockOutMs } : {}),
           perfectDays: state.perfectDays, onTimeDays, overtimeCount: state.overtimeCount, maxDayProgress: state.maxDayProgress
         });
         profile.history = profile.history.slice(0, 20);
-        SaveService.saveProfile(profile);
-        SaveService.clearRun();
+        SaveService.finish(profile);
       }
 
       const title = L(ending.name, ending.nameEn);
       const epilogue = L(ending.epilogue, ending.epilogueEn);
       const role = roleName(state.role);
       const endPortrait = getPortraitInfo(state.morale);
-      const endBanner = ENDING_ASSETS[ending.id];
+      const endBanner = state.mode === 'full' && ENDING_ASSETS[ending.id];
       const lossBlock = state.morale <= 0 && state.lastLossReason
         ? `<p style="color:var(--md-error)"><strong>${L('最後代價：', 'Final cost: ')}</strong>${escapeHtml(state.lastLossReason)}</p>` : '';
       const recordBlock = newRecordTags.length
@@ -2616,13 +2773,14 @@
           ${visualBlock}
           <div class="deck-list">
             <div class="deck-item"><div><strong>${L('職務 · 種子', 'Role · Seed')}</strong><div class="meta">${role} · ${escapeHtml(state.seedDisplay)}</div></div></div>
-            <div class="deck-item"><div><strong>${L('存活 · 準時下班', 'Days survived · On-time days')}</strong><div class="meta">${L(`存活 ${survivedDays}/${state.totalDays} 天 · 準時 ${onTimeDays} 天`, `${survivedDays}/${state.totalDays} days survived · ${onTimeDays} on time`)}</div></div></div>
+            <div class="deck-item"><div><strong>${L('存活 · 準時下班', 'Days survived · On-time days')}</strong><div class="meta">${L(`存活 ${completedDays}/${state.totalDays} 天 · 準時 ${onTimeDays} 天`, `${completedDays}/${state.totalDays} days survived · ${onTimeDays} on time`)}</div></div></div>
             <div class="deck-item"><div><strong>${L('達標 · 加班', 'Goals met · Overtime')}</strong><div class="meta">${L(`達標 ${state.perfectDays} 天 · 加班 ${state.overtimeCount} 次`, `Goals met: ${state.perfectDays} · Overtime: ${state.overtimeCount}`)}</div></div></div>
             <div class="deck-item"><div><strong>${L('最高單日 · 剩餘血量', 'Best daily Progress · Remaining Morale')}</strong><div class="meta">${state.maxDayProgress} · HP ${state.morale}/${MAX_MORALE}</div></div></div>
           </div>
+          ${weekRecapHtml()}
         `,
         options: [
-          { label: L('同種子再挑戰一次', 'Retry with the same seed'), variant: 'primary',
+          { label: L('同種子再挑戰一次', 'Retry with the same seed'), variant: 'primary', autofocus: true,
             onClick: () => { state = createNewRun({ roleId: state.role, mode: state.mode, seedInput: state.seedDisplay, useFixedDay1: state.useFixedDay1 }); SaveService.saveRun(state); showGame(); } },
           { label: L('開全新隨機局', 'Start a new random run'),
             onClick: () => { state = createNewRun({ roleId: state.role, mode: state.mode, seedInput: '', useFixedDay1: false }); SaveService.saveRun(state); showGame(); } },
@@ -2641,11 +2799,6 @@
       const wIdx = state.dayIndex % 5;
       const floorObj = FLOORS[fIdx];
       const isFri = wIdx === 4;
-
-      let preview = null;
-      if (previewSlotIdx != null && state.phase === 'play' && state.hand[previewSlotIdx] != null && state.plays < 4) {
-        preview = Rules.resolvePlay(state, previewSlotIdx);
-      }
 
       // Top bar pill
       $('hud-floor').textContent = floorName(floorObj);
@@ -2669,7 +2822,7 @@
       clockEl.textContent = CLOCKS[Math.min(4, state.plays)];
       clockEl.classList.toggle('overtime', state.plays >= 3);
       $('hud-action-state').textContent = state.plays < 3
-        ? L(`剩 ${3 - state.plays} 次免費行動`, `${3 - state.plays} free plays left`)
+        ? L(`剩 ${3 - state.plays} 次正常行動`, `${3 - state.plays} normal plays left`)
         : (state.plays === 3 ? L('下一張算加班', 'Next play = Overtime') : L('請打卡下班', 'Clock Out now'));
       $('hud-record').textContent = L(
         `達標 ${state.perfectDays} · 加班 ${state.overtimeCount} · 牌組 ${state.deck.length}`,
@@ -2701,7 +2854,7 @@
       if (state.workBuff > 0) chips.push({ text: L(`工作加成 +${state.workBuff}`, `Work Buff +${state.workBuff}`), cls: 'good' });
       if (state.nextCardBonus > 0) chips.push({ text: L(`下張工作 +${state.nextCardBonus}`, `Next Work +${state.nextCardBonus}`), cls: 'good' });
       if (state.penaltyReduce > 0) chips.push({ text: L(`補件少扣 ${state.penaltyReduce}`, `Penalty −${state.penaltyReduce}`), cls: 'good' });
-      if (state.card10Penalty > 0) chips.push({ text: L(`未達標多扣 ${state.card10Penalty}`, `Miss +${state.card10Penalty} pen.`), cls: 'warn' });
+      if (state.card10Penalty > 0 && state.progress < state.goal) chips.push({ text: L(`未達標多扣 ${state.card10Penalty}`, `Miss +${state.card10Penalty} pen.`), cls: 'warn' });
       if (state.nextDayFatigue) chips.push({ text: L('明早疲勞 −1', 'Fatigue −1 tomorrow'), cls: 'warn' });
       state.activeEventNotes.forEach(n => chips.push({ text: n, cls: '' }));
 
@@ -2724,19 +2877,28 @@
       if (tutOn) {
         tutBar.classList.remove('hidden');
         if (state.tutorialStep === 1) {
-          tutTargetCardId = 5; tutBadgeLabel = '引導 1/3';
-          $('tutorial-text').innerHTML = '<strong>引導 1/3：</strong>滑過「工作範本」，看看旁邊工作牌預告直接 <strong>+1</strong>！';
+          tutTargetCardId = 5; tutBadgeLabel = L('引導 1/3', 'Guide 1/3');
+          const buff = Rules.resolvePlay(state, state.hand.indexOf(5)).summary.addedBuff;
+          $('tutorial-text').textContent = L(
+            `引導 1/3　試試「工作範本」！現在做 1 點，今天後續的工作牌每張多做 ${buff} 點。`,
+            `Guide 1/3　Try Work Template. Gain 1 Progress now and +${buff} on later work cards today.`);
         } else if (state.tutorialStep === 2) {
-          tutTargetCardId = 6; tutBadgeLabel = '引導 2/3';
-          $('tutorial-text').innerHTML = '<strong>引導 2/3：</strong>「複製貼上」會抄上一張的分數；先出高分牌再複製最划算！';
+          tutTargetCardId = 6; tutBadgeLabel = L('引導 2/3', 'Guide 2/3');
+          $('tutorial-text').textContent = state.hand.includes(6)
+            ? L(`引導 2/3　現在「複製貼上」可抄 ${state.lastProgress} 點。它只抄上張的最終進度，加成不重算。`,
+                `Guide 2/3　Copy & Paste would copy ${state.lastProgress} Progress. It copies the final amount without adding buffs twice.`)
+            : L('引導 2/3　首手沒有進度可複製。下次試著先打一張高進度牌。', 'Guide 2/3　Nothing to copy on play one. Try a high Progress card first next time.');
         } else if (state.tutorialStep === 25) {
           const defNow = Math.max(0, state.goal - state.progress);
-          $('tutorial-text').innerHTML = `<strong>最後一次免費行動：</strong>還差 <strong>${defNow}</strong> 進度，決定衝進度、回血或直接下班。`;
+          $('tutorial-text').textContent = defNow
+            ? L(`最後一次正常行動　還差 ${defNow} 進度。要趕工、回精神，還是直接打卡？`, `Last normal play　${defNow} short. Push ahead, recover, or Clock Out?`)
+            : L('今天已達標，可以再回點精神或直接打卡。', 'Goal met. Recover some Morale or Clock Out.');
         } else if (state.tutorialStep === 3) {
           tutHighlightClockOut = true;
           const co = Rules.resolveClockOut(state);
-          const left = co.deficit > 0 ? `還差 ${co.deficit} → 現在下班 <strong>−${co.penalty} 血</strong>` : `已達標 → 現在下班 <strong>−0 血</strong>`;
-          $('tutorial-text').innerHTML = `<strong>引導 3/3：</strong>${left}　VS　打第 4 張加班 <strong>額外 −3 血（明早再 −1）</strong>。`;
+          $('tutorial-text').textContent = L(
+            `引導 3/3　現在打卡扣 ${co.penalty} 精神，剩 ${co.afterMorale}。第 4 張另扣 3，明早再扣 1。預覽剩下的牌比一比。`,
+            `Guide 3/3　Clock Out costs ${co.penalty}, leaving ${co.afterMorale} Morale. Play four costs 3 extra and 1 tomorrow. Preview to compare.`);
         }
       } else {
         tutBar.classList.add('hidden');
@@ -2753,7 +2915,7 @@
         if (cardId == null) {
           btn.className = 'card-slot used';
           btn.disabled = true;
-          btn.innerHTML = `<span class="key-dot">${i + 1}</span><span>已使用</span>`;
+          btn.innerHTML = `<span class="key-dot">${i + 1}</span><span>${L('已使用', 'Used')}</span>`;
         } else {
           const card = CARDS[cardId];
           const sim = state.plays < 4 ? Rules.resolvePlay(state, i) : null;
@@ -2768,9 +2930,9 @@
           const progText = s ? `+${s.actualProg}` : `+${card.baseProg}`;
           const mVal = s ? (s.finalMorale - state.morale) : card.baseMorale;
           const mCls = mVal > 0 ? 'stat-pos' : mVal < 0 ? 'stat-neg' : 'stat-zero';
-          const overflowTag = s && s.overflowMorale > 0 ? ` (滿溢${s.overflowMorale})` : '';
+          const overflowTag = s && s.overflowMorale > 0 ? L(` (滿溢${s.overflowMorale})`, ` (${s.overflowMorale} excess)`) : '';
           const tutBadgeHtml = tutTargetCardId === cardId ? `<span class="tut-badge">${tutBadgeLabel}</span>` : '';
-          const warnHtml = s && s.lethal ? `<div class="card-warn">⚠ 精神歸零</div>` : (s && s.exactHit ? `<div class="card-warn" style="color:var(--md-morale)">★ 剛好達標</div>` : '');
+          const warnHtml = s && s.lethal ? `<div class="card-warn">⚠ ${L('精神歸零', 'Lethal')}</div>` : (s && s.exactHit ? `<div class="card-warn" style="color:var(--md-morale)">★ ${L('剛好達標', 'Exact goal')}</div>` : '');
 
           btn.innerHTML = `
             ${tutBadgeHtml}
@@ -2850,6 +3012,12 @@
           `Preview "${cLabel}": Progress ${state.progress} → ${s.finalProgress}/${s.finalGoal} · Morale ${state.morale} → ${s.finalMorale}`
         );
         if (s.forcedClockOut) head += L(`（強制打卡 −${s.forcedClockOut.penalty}）`, ` (Forced Clock Out −${s.forcedClockOut.penalty})`);
+        if (!s.forcedClockOut && !s.lethal) {
+          const after = Rules.resolveClockOut(preview.nextState);
+          head += after.survived
+            ? L(` · 再打卡剩 ${after.afterMorale} 精神`, ` · Clock Out → ${after.afterMorale} Morale`)
+            : L(' · 再打卡會出局', ' · Clock Out ends run');
+        }
         if (s.lethal) head = '⚠ ' + head;
         $('live-msg').textContent = head;
         const notes = [].concat(s.progNotes, s.moraleNotes);
@@ -2872,11 +3040,12 @@
         const bp = b.querySelector('.card-buff-preview');
         if (!bp) return;
         const cid = state.hand[idx];
-        if (buffAdd > 0 && idx !== previewSlotIdx && cid != null && cid !== 6 && CARDS[cid].baseProg > 0) {
+        if (buffAdd > 0 && !preview.summary.lethal && preview.nextState.plays < 4 && idx !== previewSlotIdx && cid != null && cid !== 6 && CARDS[cid].baseProg > 0) {
           const curSim = Rules.resolvePlay(state, idx);
           if (curSim) {
             const nowP = curSim.summary.actualProg;
-            bp.textContent = L(`⚡ 加成後 +${nowP} → +${nowP + buffAdd}`, `⚡ Buffed +${nowP} → +${nowP + buffAdd}`);
+            const nextP = Rules.resolvePlay(preview.nextState, idx).summary.actualProg;
+            bp.textContent = L(`接著出 +${nowP} → +${nextP}`, `Next play +${nowP} → +${nextP}`);
             bp.classList.remove('hidden');
             return;
           }
@@ -3052,18 +3221,21 @@
     }
 
     function openHowToModal() {
+      const demo = $('select-mode').value === 'demo';
+      const steps = [
+        [L('進入地下城', 'Enter the dungeon'), demo
+          ? L('從 1F 週一開始，撐過週五考核就過關。精神跨日保留，歸零出局。', 'Survive Monday through Friday on 1F. Morale carries over. At 0, your run ends.')
+          : L('挑戰三層辦公室，撐完 15 個工作日。精神跨日保留，歸零出局。', 'Survive 15 workdays across three floors. Morale carries over. At 0, your run ends.')],
+        [L('出牌趕工', 'Play cards'), L('滑過或按 1–5 預覽，點擊或按 Enter 出牌。前三張只算牌面效果，第四張加班另扣 3 精神，隔天疲勞再扣 1（最低留 1）。', 'Hover or press 1–5 to preview. Click or press Enter to play. Play four costs 3 extra Morale and 1 the next morning (minimum 1).')],
+        [L('打卡與獎勵', 'Clock Out & rewards'), L('隨時按 E 打卡，每差 1 進度扣 2 精神。週一至週四晚上可選一張新牌或睡覺回 3 精神。', 'Press E to Clock Out at any time. Lose 2 Morale per point short. From Monday to Thursday, draft a new card or sleep for +3 Morale.')],
+        [L('來信與考核', 'Mail & reviews'), L('週二到週四先回信再抽牌。週五迎戰考核官，前一天晚上可先看規則。', 'Answer mail before drawing on Tuesday through Thursday. Check the Friday review rule on Thursday evening.')]
+      ];
       openModal({
-        kicker: '玩法說明',
-        title: '30 秒看懂怎麼玩',
-        bodyHtml: `
-          <div class="onboarding-grid">
-            <div class="onboarding-item"><strong>目標</strong>撐過 15 個工作日（1F → 2F → 3F），精神歸零就輸。</div>
-            <div class="onboarding-item"><strong>出牌與加班</strong>前 3 張免費；第 4 張加班額外扣 3 血＋明早再扣 1 血。</div>
-            <div class="onboarding-item"><strong>打卡止損</strong>隨時可下班。沒達標每少 1 進度扣 2 血。</div>
-            <div class="onboarding-item"><strong>事件與考核</strong>週二～週四有突發來信；週五有本層 BOSS 考核。</div>
-          </div>
-        `,
-        options: [{ label: '知道了', variant: 'primary', autofocus: true, onClick: () => {} }],
+        kicker: L('玩法說明', 'How to Play'),
+        title: L('30 秒看懂怎麼玩', 'A 30-second guide'),
+        bodyHtml: '<div class="onboarding-grid">' + steps.map(([title, body]) =>
+          `<div class="onboarding-item"><strong>${title}</strong>${body}</div>`).join('') + '</div>',
+        options: [{ label: L('知道了', 'Got it'), variant: 'primary', autofocus: true }],
         allowEsc: true
       });
     }
@@ -3080,6 +3252,23 @@
       });
     });
 
+    function updateFullscreenButton() {
+      $('btn-fullscreen').textContent = fullscreen ? L('視窗 F11', 'Window F11') : L('全螢幕 F11', 'Fullscreen F11');
+      $('btn-fullscreen').setAttribute('aria-pressed', String(fullscreen));
+    }
+
+    if (desktop) {
+      document.body.classList.add('desktop');
+      $('btn-fullscreen').classList.remove('hidden');
+      $('btn-quit').classList.remove('hidden');
+      $('btn-quit').addEventListener('click', () => desktop.quit());
+      $('btn-fullscreen').addEventListener('click', () => desktop.toggle());
+      desktop.onFullscreen(active => { fullscreen = active; updateFullscreenButton(); });
+      window.addEventListener('beforeunload', () => {
+        if (state && state.phase !== 'ended') SaveService.saveRun(state);
+      });
+    }
+
     $('btn-lang').addEventListener('click', () => {
       settings.lang = isEn() ? 'zh' : 'en';
       SaveService.saveSettings(settings);
@@ -3088,6 +3277,7 @@
       else showMenu();
     });
 
+    $('select-mode').addEventListener('change', updateMenuMode);
     $('btn-start').addEventListener('click', () => {
       const startFresh = () => {
         state = createNewRun({ roleId: selectedMenuRole, mode: $('select-mode').value, seedInput: $('input-seed').value, useFixedDay1: $('chk-fixed-day1').checked });
@@ -3117,7 +3307,12 @@
       if (!settings.muted) SoundEngine.playSfx('play');
     });
     document.addEventListener('pointerdown', () => SoundEngine.ensureCtx(), { once: true });
-    document.addEventListener('visibilitychange', () => SoundEngine.handleBlur(document.hidden));
+    document.addEventListener('visibilitychange', () => {
+      SoundEngine.handleBlur(document.hidden);
+      if (!state?.week || state.phase === 'ended') return;
+      if (document.hidden && SaveService.loadRun()?.runId === state.runId) SaveService.saveRun(state);
+      visibleSince = document.hidden ? null : performance.now();
+    });
     if (typeof window.addEventListener === 'function') {
       window.addEventListener('blur', () => SoundEngine.handleBlur(true));
       window.addEventListener('focus', () => SoundEngine.handleBlur(false));
@@ -3139,7 +3334,11 @@
       if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
       if (e.key >= '1' && e.key <= '5') {
         const idx = Number(e.key) - 1;
-        if (state.hand[idx] != null && state.plays < 4) { selectedSlot = idx; updatePreviewOnly(idx); }
+        if (state.hand[idx] != null && state.plays < 4) {
+          $('hand-grid').children[idx].focus();
+          selectedSlot = idx;
+          updatePreviewOnly(idx);
+        }
       } else if (e.key === 'Enter' && selectedSlot != null && document.activeElement?.tagName !== 'BUTTON') {
         e.preventDefault();
         handlePlaySlot(selectedSlot);
