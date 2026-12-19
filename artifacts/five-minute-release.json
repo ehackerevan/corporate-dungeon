@@ -1,0 +1,40 @@
+{
+  "file": "CorporateDungeon_Standalone.html",
+  "sha256": "5450b00c5dbb5e0ff56f36c087a563e03017c1da295c1818eeb493bfaee71c1a",
+  "seed": "123456",
+  "offline": true,
+  "browser": "159.0.4402.55",
+  "shortfall": [
+    9,
+    7
+  ],
+  "overtime": [
+    12,
+    8,
+    6,
+    5
+  ],
+  "loss_cancel_retry": true,
+  "resume": {
+    "dayIndex": 1,
+    "plays": 1,
+    "hand": [
+      3,
+      null,
+      9,
+      8,
+      10
+    ],
+    "morale": 11,
+    "progress": 3
+  },
+  "events": [
+    "印表機卡紙",
+    "有人找你代班",
+    "歡迎午餐"
+  ],
+  "thursday_forecast": true,
+  "report": "首週試玩週報\n試用組通關（首週試玩）\n\n你撐過了第一週！完整三週模式還有 2F、3F 與六個正式結局。\n\n職務 · 種子\n行政專員 · 123456\n存活 · 準時下班\n存活 5/5 天 · 準時 5 天\n達標 · 加班\n達標 5 天 · 加班 0 次\n最高單日 · 剩餘血量\n12 · HP 10/12\n同種子再挑戰一次\n開全新隨機局\n回主選單",
+  "automated_seconds": 1.8,
+  "page_errors": []
+}
