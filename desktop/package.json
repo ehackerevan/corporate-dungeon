@@ -1,0 +1,46 @@
+{
+  "name": "corporate-dungeon-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Corporate Dungeon Windows desktop wrapper (Electron + atomic SaveStore + Steamworks bridge)",
+  "main": "main.js",
+  "scripts": {
+    "test": "node --test test/t01-t08.test.mjs",
+    "start": "electron .",
+    "start:demo": "electron . --demo",
+    "prepare:full": "node scripts/prepare-build.mjs --mode full",
+    "prepare:demo": "node scripts/prepare-build.mjs --mode demo",
+    "build:win": "npm run prepare:full && electron-builder --win --x64",
+    "build:win:demo": "npm run prepare:demo && electron-builder --win --x64 --config.productName=\"Corporate Dungeon Demo\" --config.appId=\"com.ehackerevan.corporatedungeon.demo\""
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.ehackerevan.corporatedungeon",
+    "productName": "Corporate Dungeon",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "save-store.js",
+      "steam-bridge.js",
+      "app/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": ["x64"]
+        },
+        {
+          "target": "zip",
+          "arch": ["x64"]
+        }
+      ]
+    }
+  }
+}

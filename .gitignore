@@ -4,3 +4,6 @@ desktop.ini
 ~$*.docx
 *.tmp
 *.log
+desktop/node_modules/
+desktop/dist/
+desktop/app/
